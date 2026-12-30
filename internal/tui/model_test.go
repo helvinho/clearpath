@@ -163,3 +163,33 @@ func TestModelFavoritesHiddenLanguageAndView(t *testing.T) {
 		t.Fatalf("expected single-column view on narrow terminal")
 	}
 }
+
+func TestModelRecursiveSubfolderSearch(t *testing.T) {
+	home, cfgDir := setupTestTree(t)
+	nested := filepath.Join(home, "Documentos", "Trabalho", "Contratos")
+	if err := os.MkdirAll(nested, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	otherDir := t.TempDir()
+
+	st := store.New(cfgDir)
+	m := NewModel(Options{
+		StartDir: otherDir,
+		HomeDir:  home,
+		Store:    st,
+		NoColor:  true,
+		Width:    100,
+		Height:   24,
+	})
+
+	for _, r := range "contratos" {
+		m.Update(term.KeyEvent{Type: term.KeyRune, Rune: r})
+	}
+	sel, ok := m.selectedItem()
+	if !ok || sel.Path != nested {
+		t.Fatalf("expected nested folder %s to be found from %s, got %+v (all=%+v)", nested, otherDir, sel, m.Items)
+	}
+	if sel.Sublabel != "Trabalho" {
+		t.Fatalf("expected parent label 'Trabalho', got %q", sel.Sublabel)
+	}
+}
