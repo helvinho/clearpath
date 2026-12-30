@@ -11,9 +11,10 @@ import (
 	"github.com/helvinho/clearpath/internal/shell"
 	"github.com/helvinho/clearpath/internal/store"
 	"github.com/helvinho/clearpath/internal/tui"
+	"github.com/helvinho/clearpath/internal/updater"
 )
 
-const version = "0.1.1"
+const version = "0.2.0"
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
@@ -46,6 +47,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 			return cmdInit(args[1:], msg, stdout, stderr)
 		case "config":
 			return cmdConfig(args[1:], st, msg, stdout, stderr)
+		case "update":
+			return cmdUpdate(args[1:], msg, stdout, stderr)
 		case "--record":
 			if len(args) >= 2 && strings.TrimSpace(args[1]) != "" {
 				st.RecordVisit(args[1])
@@ -319,6 +322,42 @@ func parseShellFlag(args []string) string {
 	return ""
 }
 
+func cmdUpdate(args []string, msg i18n.Messages, stdout, stderr io.Writer) int {
+	checkOnly := false
+	for _, a := range args {
+		switch a {
+		case "--check", "-c":
+			checkOnly = true
+		case "-h", "--help":
+			printHelp(stdout, msg)
+			return 0
+		default:
+			fmt.Fprintf(stderr, msg.CLIErrUnknownCmd+"\n", a)
+			return 2
+		}
+	}
+
+	fmt.Fprintln(stdout, msg.CLIUpdateChecking)
+	res, err := updater.CheckOrUpdate(updater.Options{
+		CurrentVersion: version,
+		CheckOnly:      checkOnly,
+	})
+	if err != nil {
+		fmt.Fprintf(stderr, msg.CLIUpdateFailed+"\n", err)
+		return 1
+	}
+	if !res.UpdateAvailable {
+		fmt.Fprintf(stdout, msg.CLIUpdateUpToDate+"\n", res.CurrentVersion)
+		return 0
+	}
+	if checkOnly {
+		fmt.Fprintf(stdout, msg.CLIUpdateAvailable+"\n", res.LatestVersion, res.CurrentVersion)
+		return 0
+	}
+	fmt.Fprintf(stdout, msg.CLIUpdateSuccess+"\n", res.CurrentVersion, res.LatestVersion)
+	return 0
+}
+
 func printHelp(w io.Writer, msg i18n.Messages) {
 	fmt.Fprintln(w, msg.CLIDescription)
 	fmt.Fprintln(w)
@@ -329,6 +368,7 @@ func printHelp(w io.Writer, msg i18n.Messages) {
 	fmt.Fprintln(w, msg.CLICommandsHeader)
 	fmt.Fprintln(w, "  setup [--shell zsh|bash|powershell|cmd]      Instala no comando cd")
 	fmt.Fprintln(w, "  uninstall [--shell zsh|bash|powershell|cmd]  Remove a integração do cd")
+	fmt.Fprintln(w, "  update [--check]                             Atualiza para a última release")
 	fmt.Fprintln(w, "  status                                       Mostra status e perfis")
 	fmt.Fprintln(w, "  init <zsh|bash|powershell|cmd>               Imprime o script de shell")
 	fmt.Fprintln(w, "  config lang <pt|en>                          Define o idioma padrão")
