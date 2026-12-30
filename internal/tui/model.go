@@ -92,8 +92,12 @@ type Model struct {
 	Canceled   bool
 	ResultPath string
 
-	previewCache map[string]fsnav.DirPreview
-	saveErr      error
+	previewCache    map[string]fsnav.DirPreview
+	deepIndex       []fsnav.DirEntry
+	deepIndexed     bool
+	deepIndexCwd    string
+	deepIndexHidden bool
+	saveErr         error
 }
 
 // NewModel initializes a Model ready to render and handle KeyEvents.
@@ -181,6 +185,10 @@ func (m *Model) refreshShortcuts() {
 
 func (m *Model) loadDir(dir string, selectPath string) {
 	clean := filepath.Clean(dir)
+	if !samePath(m.deepIndexCwd, clean) || m.deepIndexHidden != m.Store.State.ShowHidden {
+		m.deepIndexed = false
+		m.deepIndex = nil
+	}
 	m.Cwd = clean
 	m.ShowDrive = false
 	entries, err := fsnav.ListDirs(clean, m.Store.State.ShowHidden)
@@ -338,7 +346,31 @@ func (m *Model) buildRecentItems() []ListItem {
 	return items
 }
 
+func (m *Model) ensureDeepIndex() {
+	if m.deepIndexed && samePath(m.deepIndexCwd, m.Cwd) && m.deepIndexHidden == m.Store.State.ShowHidden {
+		return
+	}
+	roots := []fsnav.IndexRoot{{Path: m.Cwd, MaxDepth: 4}}
+	// Also index common user shortcuts (Documents, Desktop, Downloads, Projects)
+	// so nested folders are found even when searching from a different directory.
+	for _, sc := range m.Shortcuts {
+		if m.HomeDir != "" && samePath(sc.Path, m.HomeDir) {
+			continue
+		}
+		if samePath(sc.Path, m.Cwd) {
+			continue
+		}
+		roots = append(roots, fsnav.IndexRoot{Path: sc.Path, MaxDepth: 3})
+	}
+	m.deepIndex = fsnav.IndexSubdirs(roots, m.Store.State.ShowHidden, fsnav.DefaultMaxIndexDirs)
+	m.deepIndexed = true
+	m.deepIndexCwd = m.Cwd
+	m.deepIndexHidden = m.Store.State.ShowHidden
+}
+
 func (m *Model) buildSearchItems(query string) []ListItem {
+	m.ensureDeepIndex()
+
 	type scored struct {
 		item     ListItem
 		priority int
@@ -423,6 +455,20 @@ func (m *Model) buildSearchItems(query string) []ListItem {
 			Visits:   rec.Visits,
 		}, 1)
 	}
+	for _, sub := range m.deepIndex {
+		parentLabel := m.Msg.CatFolder
+		if parent, hasParent := fsnav.ParentDir(sub.Path); hasParent {
+			parentLabel = fsnav.BaseName(parent)
+		}
+		consider(ListItem{
+			Kind:     ItemFolder,
+			Label:    sub.Name,
+			Sublabel: parentLabel,
+			Path:     sub.Path,
+			Hidden:   sub.Hidden,
+			Favorite: m.Store.IsFavorite(sub.Path),
+		}, 0)
+	}
 
 	results := make([]scored, 0, len(byPath))
 	for _, sc := range byPath {
@@ -437,6 +483,11 @@ func (m *Model) buildSearchItems(query string) []ListItem {
 		}
 		return strings.ToLower(results[i].item.Label) < strings.ToLower(results[j].item.Label)
 	})
+
+	const maxSearchResults = 200
+	if len(results) > maxSearchResults {
+		results = results[:maxSearchResults]
+	}
 
 	items := make([]ListItem, 0, len(results))
 	for _, sc := range results {
