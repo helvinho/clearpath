@@ -1,61 +1,78 @@
-# Clear Path
+<p align="center">
+  <b>English</b> • <a href="README.pt-BR.md">Português (BR)</a> • <a href="README.es.md">Español</a>
+</p>
 
-**Navegue pelas pastas do seu computador pelo terminal sem decorar comandos complicados.**
+<h1 align="center">▸ Clear Path</h1>
 
-Você abre o terminal no **macOS** ou no **Windows**, digita apenas:
+<p align="center">
+  <b>Visual, beginner-friendly folder navigation embedded directly into your <code>cd</code> command.</b><br>
+  Zero external dependencies · 100% offline by default · macOS, Windows &amp; Linux
+</p>
+
+<p align="center">
+  <a href="https://github.com/helvinho/clearpath/releases/latest"><img src="https://img.shields.io/github/v/release/helvinho/clearpath?style=flat-square&color=00b4d8" alt="Latest Release"></a>
+  <a href="https://github.com/helvinho/clearpath/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/helvinho/clearpath/ci.yml?branch=main&style=flat-square&label=CI" alt="CI Status"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="MIT License"></a>
+  <img src="https://img.shields.io/badge/Go-1.24-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go 1.24">
+  <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey?style=flat-square" alt="Platforms">
+</p>
+
+---
+
+Stop memorizing long paths or fighting typos in the terminal. Open your terminal on **macOS**, **Windows**, or **Linux**, type:
 
 ```bash
 cd
 ```
 
-E **pronto**: o Clear Path abre embutido direto no seu `cd`, mostrando suas pastas, atalhos (Home, Área de Trabalho, Downloads, Documentos, Projetos), favoritos e recentes — com busca instantânea que funciona até sem acentos (`musica` encontra `Músicas`, `area` encontra `Área de Trabalho`).
+And **Clear Path** opens right inside your `cd` command with:
+
+- **Arrow-key navigation** and a live **side-by-side folder preview**
+- **Instant recursive subfolder search** (finds folders inside `Documents`, `Desktop`, `Downloads`, `Projects`, etc. even when you're in a different directory)
+- **Accent-insensitive fuzzy matching** (`musica` matches `Músicas`, `area` matches `Área de Trabalho`)
+- **Built-in shortcuts, favorites (`★`), and recents**
+- **Bilingual UI** (`PT-BR` and `EN`, switch anytime with `Ctrl+L`)
 
 ```text
-▸ Clear Path · Navegação simples de pastas                               [PT]
-~ › Projetos
-Buscar: █ digite o nome de qualquer pasta...
- Pastas aqui (5) · Atalhos e Favoritos (6) · Recentes (3)
+▸ Clear Path · Easy folder navigation                                    [EN]
+~ › Projects
+Search: █ type any folder name...
+ Folders here (5) · Shortcuts & Favorites (6) · Recents (3)
 ─────────────────────────────────────────────────────────────────────────────
-  ✓ Entrar nesta pasta (Projetos)      │ Prévia da pasta
-▸ ● Clear Path                         │ ~ › Projetos › Clear Path
-  ● meus-sites                         │ 4 pasta(s) · 3 arquivo(s)
-  ★ estudos                            │ ● cmd
-  ● documentos-trabalho                │ ● internal
-  ↩ .. (Voltar uma pasta)              │ ● scripts
+  ✓ Enter this folder (Projects)       │ Folder preview
+▸ ● clearpath                          │ ~ › Projects › clearpath
+  ● websites                           │ 4 folder(s) · 3 file(s)
+  ★ studies                            │ ● cmd
+  ● work-docs                          │ ● internal
+  ↩ .. (Go up one folder)              │ ● scripts
                                        │ · go.mod
 ─────────────────────────────────────────────────────────────────────────────
-↑↓ mover · → abrir · ← voltar · Enter entrar · Tab abas · Ctrl+F favoritar · Esc sair
+↑↓ move · → open · ← back · Enter enter · Tab tabs · Ctrl+F favorite · Esc quit
 ```
 
 ---
 
-## Como o `cd` funciona com o Clear Path
+## How `cd` Works With Clear Path
 
-| Você digita | O que acontece |
+| You type | What happens |
 | :--- | :--- |
-| `cd` | Abre o navegador visual de pastas. Escolha com as setas e aperte `Enter` para entrar! |
-| `cd musica` | Se a pasta não existir com esse nome exato, abre o Clear Path **já filtrando** por `musica` (ignora acentos e maiúsculas!). |
-| `cd Documentos` | Se a pasta existe exatamente ali, entra na hora **e** salva nos Recentes. |
-| `cd meus projetos` | Funciona mesmo com espaços no nome da pasta, sem precisar de aspas. |
-| `cd ..` / `cd ~` / `cd -` | Continua funcionando normalmente como você já espera. |
+| `cd` | Opens the visual folder navigator. Move with arrow keys and press `Enter` to jump in. |
+| `cd contracts` | Opens Clear Path **pre-filtered** for `contracts` — searching nested subfolders too (accent- and case-insensitive). |
+| `cd Documents` | Enters immediately like normal `cd` **and** records the visit in **Recents**. |
+| `cd my projects` | Handles unquoted folder names with spaces automatically. |
+| `cd ..` / `cd ~` / `cd -` | Works natively, just as you expect. |
 
 ---
 
-## Instalação
+## Installation
 
-### macOS (Terminal / zsh / bash)
-
-Com o script automático (baixa a release quando disponível ou compila localmente se você tiver o Go instalado):
+### macOS & Linux (`zsh` / `bash`)
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/helvinho/clearpath/main/scripts/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/helvinho/clearpath/main/scripts/install.sh | sh && source ~/.zshrc
 ```
 
-Depois reinicie o terminal ou execute:
-
-```bash
-source ~/.zshrc   # ou source ~/.bashrc no bash
-```
+*(Using `bash`? Replace `source ~/.zshrc` with `source ~/.bashrc`.)*
 
 ### Windows (PowerShell 5.1 / PowerShell 7)
 
@@ -63,24 +80,24 @@ source ~/.zshrc   # ou source ~/.bashrc no bash
 irm https://raw.githubusercontent.com/helvinho/clearpath/main/scripts/install.ps1 | iex
 ```
 
-Depois feche e abra o terminal novamente (ou execute `. $PROFILE`).
+Restart your terminal (or run `. $PROFILE`) and just type `cd`.
 
-> **Dica para CMD (Prompt de Comando):** ao rodar `clearpath setup`, o Clear Path também cria `%LOCALAPPDATA%\clearpath\init.cmd` com o atalho `doskey cd=...` e mostra o caminho para usar na sessão ou no `AutoRun`.
+> **Command Prompt (CMD):** `clearpath setup` also generates `%LOCALAPPDATA%\clearpath\init.cmd` using `doskey cd=...` and prints the exact path to load in your session or `AutoRun`.
 
-### Compilando direto do código-fonte (agora mesmo, antes da tag `v1.0.0`)
+### Build from Source
 
-O Clear Path é escrito em **Go puro sem dependências externas** — compila em segundos em um único binário leve (~2–3 MB):
+Clear Path is written in **pure Go 1.24 with zero external dependencies** (~2.3 MB single binary):
 
-**macOS / Linux:**
 ```bash
 git clone https://github.com/helvinho/clearpath.git
 cd clearpath
-mkdir -p ~/.local/bin
 go build -o ~/.local/bin/clearpath ./cmd/clearpath
-~/.local/bin/clearpath setup
+clearpath setup
 ```
 
-**Windows (PowerShell):**
+<details>
+<summary>Windows (PowerShell) build from source</summary>
+
 ```powershell
 git clone https://github.com/helvinho/clearpath.git
 cd clearpath
@@ -88,67 +105,87 @@ New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\clearpath" | Out-Null
 go build -o "$env:LOCALAPPDATA\clearpath\clearpath.exe" ./cmd/clearpath
 & "$env:LOCALAPPDATA\clearpath\clearpath.exe" setup
 ```
+</details>
 
 ---
 
-## Atalhos de teclado
+## Updating
 
-| Tecla | Ação |
-| :--- | :--- |
-| `↑` / `↓` | Mover pela lista (`PageUp`/`PageDown`/`Home`/`End` também funcionam) |
-| `Digitar` | Filtrar instantaneamente (busca na pasta atual, atalhos, favoritos e recentes) |
-| `Enter` | **Entrar imediatamente** na pasta selecionada e voltar ao terminal nela |
-| `→` | Espiar / abrir dentro da pasta sem sair do navegador |
-| `←` (ou `Backspace` com busca vazia) | Voltar para a pasta anterior |
-| `Tab` / `Shift+Tab` | Trocar entre **Pastas aqui**, **Atalhos e Favoritos** e **Recentes** |
-| `Ctrl+F` | Favoritar / desfavoritar (`★`) a pasta selecionada |
-| `Ctrl+O` | Mostrar ou esconder pastas ocultas (`.git`, `.config`, etc.) |
-| `Ctrl+L` | Alternar idioma entre **Português (PT-BR)** e **Inglês (EN)** |
-| `Ctrl+U` | Limpar campo de busca |
-| `Esc` | Limpa a busca (ou sai sem mudar de pasta se a busca estiver vazia) |
-| `Ctrl+C` | Sair imediatamente |
-
-No Windows, quando você chega na raiz de um disco (`C:\`), aparece a opção **⊞ Trocar disco (C:, D:, ...)** para mudar facilmente entre unidades.
-
----
-
-## Comandos extras da CLI
+Starting from **`v0.2.0`**, updating is a single command:
 
 ```bash
-clearpath setup                    # Embute no cd dos seus shells detectados
-clearpath setup --shell zsh        # Instala apenas em um shell específico (zsh, bash, powershell, cmd)
-clearpath update                   # Atualiza para a última versão (verifica SHA-256)
-clearpath update --check           # Só checa se existe versão nova sem baixar
-clearpath status                   # Mostra onde está instalado, binário, config e idioma
-clearpath config lang en           # Muda o idioma padrão para inglês (ou 'pt')
-clearpath config hidden on         # Exibe pastas ocultas por padrão (ou 'off')
-clearpath uninstall                # Remove tudo de forma limpa e volta ao cd original
+clearpath update
+```
+
+Or check if a newer version is available without downloading anything:
+
+```bash
+clearpath update --check
+```
+
+Updates download strictly from [GitHub Releases](https://github.com/helvinho/clearpath/releases), verify the **SHA-256** checksum against `checksums.txt`, and replace the binary safely without touching your favorites, recents, or settings.
+
+---
+
+## Keyboard Shortcuts
+
+| Key | Action |
+| :--- | :--- |
+| `↑` / `↓` | Move selection (`PageUp` / `PageDown` / `Home` / `End` supported) |
+| Type anything | Instant fuzzy search across subfolders, shortcuts, favorites, and recents |
+| `Enter` | **Jump straight into** the selected folder and exit back to your terminal |
+| `→` | Peek / open inside a folder without leaving the browser |
+| `←` (or `Backspace` when search is empty) | Go back up to the parent folder |
+| `Tab` / `Shift+Tab` | Switch between **Folders here**, **Shortcuts & Favorites**, and **Recents** |
+| `Ctrl+F` | Add or remove folder from **Favorites** (`★`) |
+| `Ctrl+O` | Show or hide hidden folders (`.git`, `.config`, etc.) |
+| `Ctrl+L` | Toggle UI language between **English (EN)** and **Portuguese (PT-BR)** |
+| `Ctrl+U` | Clear the search box |
+| `Esc` | Clear search (or exit without changing directory) |
+| `Ctrl+C` | Exit immediately |
+
+On Windows, reaching a drive root (`C:\`) displays **⊞ Switch drive (C:, D:, ...)** to jump between disks easily.
+
+---
+
+## Fast Search & Privacy by Design
+
+- **Fast recursive search:** Uses a capped breadth-first scan (up to 4 levels deep from the current folder and 3 levels inside shortcuts, capped at 4,000 folders) with in-memory caching. Only folder names are read, and noisy directories (`node_modules`, `.git`, `Library`, `AppData`, caches, `.venv`) are skipped automatically.
+- **100% offline by default:** Clear Path has **zero telemetry**, **zero analytics**, and **zero background network calls**. The only command that ever touches the network is an explicit `clearpath update`.
+- **Zero third-party Go dependencies:** Only the Go standard library is used, making the entire codebase easy to audit.
+- **Local storage only:** Preferences, favorites, and up to 30 recent folders are saved locally in:
+  - **macOS:** `~/Library/Application Support/clearpath/state.json`
+  - **Windows:** `%AppData%\clearpath\state.json`
+  - **Linux:** `~/.config/clearpath/state.json`
+
+---
+
+## CLI Commands
+
+```bash
+clearpath setup [--shell zsh|bash|powershell|cmd]      # Embed into cd
+clearpath update [--check]                             # Update from GitHub Releases (SHA-256 verified)
+clearpath status                                       # Show binary, config, language, and shell status
+clearpath config lang <en|pt>                          # Set default UI language
+clearpath config hidden <on|off>                       # Show hidden folders by default
+clearpath init <zsh|bash|powershell|cmd>               # Print the shell integration script
+clearpath uninstall [--shell zsh|bash|powershell|cmd]  # Cleanly remove integration from cd
 ```
 
 ---
 
-## Desinstalação
+## Uninstalling
 
-Para voltar ao `cd` padrão do sistema a qualquer momento:
+To restore your shell's default `cd` at any time:
 
 ```bash
 clearpath uninstall
 ```
 
-O comando remove apenas o bloco `# >>> clearpath initialize >>> ... # <<< clearpath initialize <<<` do seu perfil sem tocar no resto das suas configurações.
+This removes **only** the marked block (`# >>> clearpath initialize >>> ... # <<< clearpath initialize <<<`) from your shell profile without touching any other settings.
 
 ---
 
-## English Summary
+## License
 
-**Clear Path** is a zero-dependency Go terminal folder navigator embedded directly into your `cd` command on **macOS, Windows, and Linux**.
-
-- Type `cd` with no arguments to browse visually with live folder previews, system shortcuts (`Home`, `Desktop`, `Downloads`, `Documents`, `Projects`), favorites (`Ctrl+F`), and recents.
-- Type `cd <partial>` (accent-insensitive fuzzy search) to jump straight to matching folders anywhere.
-- Existing paths (`cd Documents`, `cd ..`, `cd ~`, `cd -`, or even unquoted names with spaces) keep working natively and get logged into recents.
-- Switch between **Portuguese (PT-BR)** and **English (EN)** anytime with `Ctrl+L` or `clearpath config lang en`.
-- Cleanly uninstall anytime with `clearpath uninstall`.
-
-## Licença
-
-MIT © 2026 [helvinho](https://github.com/helvinho)
+Released under the [MIT License](LICENSE) © 2026 [helvinho](https://github.com/helvinho).
