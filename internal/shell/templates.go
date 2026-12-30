@@ -6,8 +6,8 @@ import (
 )
 
 const (
-	MarkerStart = "# >>> divinapp initialize >>>"
-	MarkerEnd   = "# <<< divinapp initialize <<<"
+	MarkerStart = "# >>> clearpath initialize >>>"
+	MarkerEnd   = "# <<< clearpath initialize <<<"
 )
 
 func shQuote(s string) string {
@@ -33,10 +33,10 @@ func RenderScript(shellName, binaryPath string) (string, error) {
 }
 
 func renderPOSIX(binaryPath string) string {
-	binExpr := "command -v divinapp 2>/dev/null"
+	binExpr := "command -v clearpath 2>/dev/null"
 	if strings.TrimSpace(binaryPath) != "" {
 		quoted := shQuote(binaryPath)
-		binExpr = fmt.Sprintf(`if [ -x %s ]; then printf '%%s\n' %s; else command -v divinapp 2>/dev/null; fi`, quoted, quoted)
+		binExpr = fmt.Sprintf(`if [ -x %s ]; then printf '%%s\n' %s; else command -v clearpath 2>/dev/null; fi`, quoted, quoted)
 	}
 
 	return fmt.Sprintf(`%s
@@ -46,9 +46,9 @@ cd() {
     return $?
   fi
 
-  local _dv_bin
-  _dv_bin="$(%s)"
-  if [ -z "$_dv_bin" ]; then
+  local _cp_bin
+  _cp_bin="$(%s)"
+  if [ -z "$_cp_bin" ]; then
     builtin cd "$@"
     return $?
   fi
@@ -57,63 +57,63 @@ cd() {
     case "$1" in
       -|-[LP]*|--*)
         builtin cd "$@"
-        local _dv_rc=$?
-        if [ "$_dv_rc" -eq 0 ]; then
-          "$_dv_bin" --record "$PWD" >/dev/null 2>&1 || true
+        local _cp_rc=$?
+        if [ "$_cp_rc" -eq 0 ]; then
+          "$_cp_bin" --record "$PWD" >/dev/null 2>&1 || true
         fi
-        return "$_dv_rc"
+        return "$_cp_rc"
         ;;
     esac
 
     if [ "$#" -eq 1 ] && [ -d "$1" ]; then
       builtin cd -- "$1"
-      local _dv_rc=$?
-      if [ "$_dv_rc" -eq 0 ]; then
-        "$_dv_bin" --record "$PWD" >/dev/null 2>&1 || true
+      local _cp_rc=$?
+      if [ "$_cp_rc" -eq 0 ]; then
+        "$_cp_bin" --record "$PWD" >/dev/null 2>&1 || true
       fi
-      return "$_dv_rc"
+      return "$_cp_rc"
     fi
 
-    local _dv_old_ifs="$IFS"
+    local _cp_old_ifs="$IFS"
     IFS=' '
-    local _dv_joined="$*"
-    IFS="$_dv_old_ifs"
+    local _cp_joined="$*"
+    IFS="$_cp_old_ifs"
 
-    if [ -d "$_dv_joined" ]; then
-      builtin cd -- "$_dv_joined"
-      local _dv_rc=$?
-      if [ "$_dv_rc" -eq 0 ]; then
-        "$_dv_bin" --record "$PWD" >/dev/null 2>&1 || true
+    if [ -d "$_cp_joined" ]; then
+      builtin cd -- "$_cp_joined"
+      local _cp_rc=$?
+      if [ "$_cp_rc" -eq 0 ]; then
+        "$_cp_bin" --record "$PWD" >/dev/null 2>&1 || true
       fi
-      return "$_dv_rc"
+      return "$_cp_rc"
     fi
   fi
 
-  local _dv_tmp
-  _dv_tmp="$(mktemp "${TMPDIR:-/tmp}/divinapp.XXXXXX")" || {
+  local _cp_tmp
+  _cp_tmp="$(mktemp "${TMPDIR:-/tmp}/clearpath.XXXXXX")" || {
     builtin cd "$@"
     return $?
   }
 
   if [ "$#" -gt 0 ]; then
-    local _dv_old_ifs="$IFS"
+    local _cp_old_ifs="$IFS"
     IFS=' '
-    local _dv_query="$*"
-    IFS="$_dv_old_ifs"
-    "$_dv_bin" --out-file "$_dv_tmp" --query "$_dv_query"
+    local _cp_query="$*"
+    IFS="$_cp_old_ifs"
+    "$_cp_bin" --out-file "$_cp_tmp" --query "$_cp_query"
   else
-    "$_dv_bin" --out-file "$_dv_tmp"
+    "$_cp_bin" --out-file "$_cp_tmp"
   fi
-  local _dv_rc=$?
+  local _cp_rc=$?
 
-  local _dv_target=""
-  if [ "$_dv_rc" -eq 0 ] && [ -s "$_dv_tmp" ]; then
-    IFS= read -r _dv_target < "$_dv_tmp" || true
+  local _cp_target=""
+  if [ "$_cp_rc" -eq 0 ] && [ -s "$_cp_tmp" ]; then
+    IFS= read -r _cp_target < "$_cp_tmp" || true
   fi
-  rm -f "$_dv_tmp"
+  rm -f "$_cp_tmp"
 
-  if [ -n "$_dv_target" ] && [ -d "$_dv_target" ]; then
-    builtin cd -- "$_dv_target"
+  if [ -n "$_cp_target" ] && [ -d "$_cp_target" ]; then
+    builtin cd -- "$_cp_target"
     return $?
   fi
   return 0
@@ -122,12 +122,12 @@ cd() {
 }
 
 func renderPowerShell(binaryPath string) string {
-	binCheck := `$dvBin = (Get-Command divinapp -ErrorAction SilentlyContinue | Select-Object -First 1).Source`
+	binCheck := `$cpBin = (Get-Command clearpath -ErrorAction SilentlyContinue | Select-Object -First 1).Source`
 	if strings.TrimSpace(binaryPath) != "" {
 		quoted := psQuote(binaryPath)
-		binCheck = fmt.Sprintf(`$dvBin = %s
-if (-not (Test-Path -LiteralPath $dvBin)) {
-    $dvBin = (Get-Command divinapp -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+		binCheck = fmt.Sprintf(`$cpBin = %s
+if (-not (Test-Path -LiteralPath $cpBin)) {
+    $cpBin = (Get-Command clearpath -ErrorAction SilentlyContinue | Select-Object -First 1).Source
 }`, quoted)
 	}
 
@@ -140,7 +140,7 @@ function global:cd {
     }
 
     %s
-    if (-not $dvBin) {
+    if (-not $cpBin) {
         Microsoft.PowerShell.Management\Set-Location @args
         return
     }
@@ -150,7 +150,7 @@ function global:cd {
         if ($first -eq '-' -or $first -eq '+' -or $first.StartsWith('-')) {
             Microsoft.PowerShell.Management\Set-Location @args
             if ($?) {
-                & $dvBin --record (Get-Location).ProviderPath *> $null
+                & $cpBin --record (Get-Location).ProviderPath *> $null
             }
             return
         }
@@ -159,7 +159,7 @@ function global:cd {
         if ($joined -eq '~') {
             Microsoft.PowerShell.Management\Set-Location -LiteralPath $HOME
             if ($?) {
-                & $dvBin --record (Get-Location).ProviderPath *> $null
+                & $cpBin --record (Get-Location).ProviderPath *> $null
             }
             return
         }
@@ -167,7 +167,7 @@ function global:cd {
         if (Test-Path -LiteralPath $joined -PathType Container) {
             Microsoft.PowerShell.Management\Set-Location -LiteralPath $joined
             if ($?) {
-                & $dvBin --record (Get-Location).ProviderPath *> $null
+                & $cpBin --record (Get-Location).ProviderPath *> $null
             }
             return
         }
@@ -175,7 +175,7 @@ function global:cd {
         if ($args.Count -eq 1 -and (Test-Path -Path $first -PathType Container)) {
             Microsoft.PowerShell.Management\Set-Location -Path $first
             if ($?) {
-                & $dvBin --record (Get-Location).ProviderPath *> $null
+                & $cpBin --record (Get-Location).ProviderPath *> $null
             }
             return
         }
@@ -185,9 +185,9 @@ function global:cd {
     try {
         if ($args.Count -gt 0) {
             $query = ($args -join ' ')
-            & $dvBin --out-file $tmpFile --query $query
+            & $cpBin --out-file $tmpFile --query $query
         } else {
-            & $dvBin --out-file $tmpFile
+            & $cpBin --out-file $tmpFile
         }
         if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $tmpFile)) {
             $target = (Get-Content -LiteralPath $tmpFile -Raw -Encoding UTF8)
@@ -206,14 +206,14 @@ function global:cd {
 }
 
 func renderCmdWrapper(binaryPath string) string {
-	bin := "divinapp.exe"
+	bin := "clearpath.exe"
 	if strings.TrimSpace(binaryPath) != "" {
 		bin = binaryPath
 	}
 	return fmt.Sprintf(`@echo off
 setlocal
-set "_DV_BIN=%s"
-if not exist "%%_DV_BIN%%" set "_DV_BIN=divinapp"
+set "_CP_BIN=%s"
+if not exist "%%_CP_BIN%%" set "_CP_BIN=clearpath"
 
 if "%%~1"=="" goto :launch_empty
 if "%%~1"=="-" (
@@ -221,30 +221,30 @@ if "%%~1"=="-" (
   exit /b
 )
 if exist "%%*\*" (
-  endlocal & cd /d "%%*" & "%%_DV_BIN%%" --record "%%CD%%" >nul 2>&1
+  endlocal & cd /d "%%*" & "%%_CP_BIN%%" --record "%%CD%%" >nul 2>&1
   exit /b
 )
 if exist "%%~1\*" (
-  endlocal & cd /d "%%~1" & "%%_DV_BIN%%" --record "%%CD%%" >nul 2>&1
+  endlocal & cd /d "%%~1" & "%%_CP_BIN%%" --record "%%CD%%" >nul 2>&1
   exit /b
 )
 
-set "_DV_TMP=%%TEMP%%\divinapp_%%RANDOM%%_%%RANDOM%%.tmp"
-"%%_DV_BIN%%" --out-file "%%_DV_TMP%%" --query "%%*"
+set "_CP_TMP=%%TEMP%%\clearpath_%%RANDOM%%_%%RANDOM%%.tmp"
+"%%_CP_BIN%%" --out-file "%%_CP_TMP%%" --query "%%*"
 goto :apply
 
 :launch_empty
-set "_DV_TMP=%%TEMP%%\divinapp_%%RANDOM%%_%%RANDOM%%.tmp"
-"%%_DV_BIN%%" --out-file "%%_DV_TMP%%"
+set "_CP_TMP=%%TEMP%%\clearpath_%%RANDOM%%_%%RANDOM%%.tmp"
+"%%_CP_BIN%%" --out-file "%%_CP_TMP%%"
 
 :apply
-set "_DV_TARGET="
-if exist "%%_DV_TMP%%" (
-  set /p _DV_TARGET=<"%%_DV_TMP%%"
-  del /q "%%_DV_TMP%%" >nul 2>&1
+set "_CP_TARGET="
+if exist "%%_CP_TMP%%" (
+  set /p _CP_TARGET=<"%%_CP_TMP%%"
+  del /q "%%_CP_TMP%%" >nul 2>&1
 )
-if defined _DV_TARGET (
-  endlocal & cd /d "%%_DV_TARGET%%"
+if defined _CP_TARGET (
+  endlocal & cd /d "%%_CP_TARGET%%"
   exit /b
 )
 endlocal

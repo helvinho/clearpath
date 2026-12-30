@@ -2,8 +2,8 @@
 set -eu
 
 REPO="helvinho/Divinapp"
-INSTALL_DIR="${DIVINAPP_INSTALL_DIR:-$HOME/.local/bin}"
-BIN_PATH="$INSTALL_DIR/divinapp"
+INSTALL_DIR="${CLEARPATH_INSTALL_DIR:-$HOME/.local/bin}"
+BIN_PATH="$INSTALL_DIR/clearpath"
 
 detect_os() {
   case "$(uname -s)" in
@@ -41,21 +41,21 @@ ensure_path() {
   fi
   LINE="export PATH=\"$INSTALL_DIR:\$PATH\""
   if [ ! -f "$PROFILE" ] || ! grep -Fq "$INSTALL_DIR" "$PROFILE"; then
-    printf '\n# Divinapp\n%s\n' "$LINE" >> "$PROFILE"
+    printf '\n# Clear Path\n%s\n' "$LINE" >> "$PROFILE"
     echo "Adicionado $INSTALL_DIR ao PATH em $PROFILE"
   fi
 }
 
 OS="$(detect_os)"
 ARCH="$(detect_arch)"
-ARCHIVE="divinapp_${OS}_${ARCH}.tar.gz"
+ARCHIVE="clearpath_${OS}_${ARCH}.tar.gz"
 URL="https://github.com/${REPO}/releases/latest/download/${ARCHIVE}"
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
 mkdir -p "$INSTALL_DIR"
 
-echo "▸ Instalando Divinapp (${OS}/${ARCH})..."
+echo "▸ Instalando Clear Path (${OS}/${ARCH})..."
 DOWNLOADED=0
 if command -v curl >/dev/null 2>&1; then
   if curl -fsSL "$URL" -o "$TMP_DIR/$ARCHIVE" 2>/dev/null; then
@@ -69,16 +69,16 @@ fi
 
 if [ "$DOWNLOADED" -eq 1 ]; then
   tar -xzf "$TMP_DIR/$ARCHIVE" -C "$TMP_DIR"
-  mv "$TMP_DIR/divinapp" "$BIN_PATH"
+  mv "$TMP_DIR/clearpath" "$BIN_PATH"
   chmod +x "$BIN_PATH"
   echo "✓ Binário baixado de GitHub Releases."
 elif command -v go >/dev/null 2>&1; then
   echo "Nenhuma release encontrada ainda — compilando localmente com Go..."
   if [ -f "./go.mod" ] && grep -q "github.com/helvinho/Divinapp" "./go.mod"; then
-    go build -o "$BIN_PATH" ./cmd/divinapp
+    go build -o "$BIN_PATH" ./cmd/clearpath
   else
     git clone --depth=1 "https://github.com/${REPO}.git" "$TMP_DIR/src"
-    (cd "$TMP_DIR/src" && go build -o "$BIN_PATH" ./cmd/divinapp)
+    (cd "$TMP_DIR/src" && go build -o "$BIN_PATH" ./cmd/clearpath)
   fi
   chmod +x "$BIN_PATH"
   echo "✓ Binário compilado localmente com sucesso."

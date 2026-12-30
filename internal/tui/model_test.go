@@ -18,7 +18,7 @@ func setupTestTree(t *testing.T) (home string, cfgDir string) {
 		"Downloads",
 		"Músicas",
 		"Área de Trabalho",
-		"Projetos/Divinapp",
+		"Projetos/Clear Path",
 		"Projetos/Web",
 		".config",
 	} {

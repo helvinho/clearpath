@@ -15,7 +15,7 @@ func TestCLIVersionHelpConfigAndRecord(t *testing.T) {
 	if code := run([]string{"--version"}, &out, &errBuf); code != 0 {
 		t.Fatalf("version failed: %d %s", code, errBuf.String())
 	}
-	if !strings.Contains(out.String(), "divinapp ") {
+	if !strings.Contains(out.String(), "clearpath ") {
 		t.Fatalf("unexpected version output: %q", out.String())
 	}
 

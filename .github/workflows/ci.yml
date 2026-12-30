@@ -27,8 +27,8 @@ jobs:
       - name: Cross-compile all platforms
         run: |
           mkdir -p dist
-          GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o dist/divinapp-darwin-arm64 ./cmd/divinapp
-          GOOS=darwin GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o dist/divinapp-darwin-amd64 ./cmd/divinapp
-          GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o dist/divinapp-windows-amd64.exe ./cmd/divinapp
-          GOOS=windows GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o dist/divinapp-windows-arm64.exe ./cmd/divinapp
-          GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o dist/divinapp-linux-amd64 ./cmd/divinapp
+          GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o dist/clearpath-darwin-arm64 ./cmd/clearpath
+          GOOS=darwin GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o dist/clearpath-darwin-amd64 ./cmd/clearpath
+          GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o dist/clearpath-windows-amd64.exe ./cmd/clearpath
+          GOOS=windows GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o dist/clearpath-windows-arm64.exe ./cmd/clearpath
+          GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o dist/clearpath-linux-amd64 ./cmd/clearpath

@@ -51,7 +51,7 @@ type ListItem struct {
 	Score    int
 }
 
-// Options configures a Divinapp TUI session.
+// Options configures a Clear Path TUI session.
 type Options struct {
 	StartDir     string
 	InitialQuery string
@@ -64,7 +64,7 @@ type Options struct {
 	HomeDir      string   // optional override (used in tests)
 }
 
-// Model holds all state for the Elm-style Divinapp TUI.
+// Model holds all state for the Elm-style Clear Path TUI.
 type Model struct {
 	Store     *store.Store
 	Msg       i18n.Messages

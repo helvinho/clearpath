@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// Profile describes a shell profile managed by Divinapp.
+// Profile describes a shell profile managed by Clear Path.
 type Profile struct {
 	Shell     string
 	Path      string
@@ -115,7 +115,7 @@ func DetectProfiles(opts Options) ([]Profile, error) {
 		case "cmd":
 			candidates = append(candidates, struct{ shell, path string }{
 				"cmd",
-				filepath.Join(opts.LocalApp, "divinapp", "init.cmd"),
+				filepath.Join(opts.LocalApp, "clearpath", "init.cmd"),
 			})
 		default:
 			return nil, fmt.Errorf("unsupported shell: %s", opts.Shell)
@@ -126,7 +126,7 @@ func DetectProfiles(opts Options) ([]Profile, error) {
 			candidates = append(candidates, psProfileCandidates(opts.HomeDir)...)
 			candidates = append(candidates, struct{ shell, path string }{
 				"cmd",
-				filepath.Join(opts.LocalApp, "divinapp", "init.cmd"),
+				filepath.Join(opts.LocalApp, "clearpath", "init.cmd"),
 			})
 		case "darwin":
 			candidates = append(candidates, struct{ shell, path string }{"zsh", filepath.Join(opts.HomeDir, ".zshrc")})
@@ -182,7 +182,7 @@ func psProfileCandidates(home string) []struct{ shell, path string } {
 	}
 }
 
-// Setup installs or updates the Divinapp cd hook in detected (or selected) shell profiles.
+// Setup installs or updates the Clear Path cd hook in detected (or selected) shell profiles.
 func Setup(opts Options) (SetupResult, error) {
 	if err := opts.fillDefaults(); err != nil {
 		return SetupResult{}, err
@@ -229,7 +229,7 @@ func Setup(opts Options) (SetupResult, error) {
 	return result, nil
 }
 
-// Uninstall removes Divinapp's marked block (or CMD helper scripts) from profiles.
+// Uninstall removes Clear Path's marked block (or CMD helper scripts) from profiles.
 func Uninstall(opts Options) ([]Profile, error) {
 	if err := opts.fillDefaults(); err != nil {
 		return nil, err

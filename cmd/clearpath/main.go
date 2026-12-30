@@ -31,7 +31,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if len(args) > 0 {
 		switch args[0] {
 		case "-v", "--version", "version":
-			fmt.Fprintf(stdout, "divinapp %s\n", version)
+			fmt.Fprintf(stdout, "clearpath %s\n", version)
 			return 0
 		case "-h", "--help", "help":
 			printHelp(stdout, msg)
@@ -96,7 +96,7 @@ func cmdBrowse(args []string, st *store.Store, msg i18n.Messages, stdout, stderr
 			printHelp(stdout, msg)
 			return 0
 		case arg == "-v" || arg == "--version":
-			fmt.Fprintf(stdout, "divinapp %s\n", version)
+			fmt.Fprintf(stdout, "clearpath %s\n", version)
 			return 0
 		case strings.HasPrefix(arg, "-"):
 			fmt.Fprintf(stderr, msg.CLIErrUnknownCmd+"\n", arg)
@@ -323,8 +323,8 @@ func printHelp(w io.Writer, msg i18n.Messages) {
 	fmt.Fprintln(w, msg.CLIDescription)
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, msg.CLIUsageHeader)
-	fmt.Fprintln(w, "  divinapp [opções] [busca]")
-	fmt.Fprintln(w, "  divinapp <comando>")
+	fmt.Fprintln(w, "  clearpath [opções] [busca]")
+	fmt.Fprintln(w, "  clearpath <comando>")
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, msg.CLICommandsHeader)
 	fmt.Fprintln(w, "  setup [--shell zsh|bash|powershell|cmd]      Instala no comando cd")

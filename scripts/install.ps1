@@ -1,8 +1,8 @@
 $ErrorActionPreference = "Stop"
 
 $Repo = "helvinho/Divinapp"
-$InstallDir = if ($env:DIVINAPP_INSTALL_DIR) { $env:DIVINAPP_INSTALL_DIR } else { Join-Path $env:LOCALAPPDATA "divinapp" }
-$BinPath = Join-Path $InstallDir "divinapp.exe"
+$InstallDir = if ($env:CLEARPATH_INSTALL_DIR) { $env:CLEARPATH_INSTALL_DIR } else { Join-Path $env:LOCALAPPDATA "clearpath" }
+$BinPath = Join-Path $InstallDir "clearpath.exe"
 
 $ArchRaw = $env:PROCESSOR_ARCHITECTURE
 if ($env:PROCESSOR_ARCHITEW6432) { $ArchRaw = $env:PROCESSOR_ARCHITEW6432 }
@@ -11,21 +11,21 @@ $Arch = switch ($ArchRaw) {
     default { "amd64" }
 }
 
-$Archive = "divinapp_windows_${Arch}.zip"
+$Archive = "clearpath_windows_${Arch}.zip"
 $Url = "https://github.com/$Repo/releases/latest/download/$Archive"
-$TmpDir = Join-Path ([System.IO.Path]::GetTempPath()) ("divinapp-install-" + [System.Guid]::NewGuid().ToString("N"))
+$TmpDir = Join-Path ([System.IO.Path]::GetTempPath()) ("clearpath-install-" + [System.Guid]::NewGuid().ToString("N"))
 
 New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
 New-Item -ItemType Directory -Force -Path $TmpDir | Out-Null
 
 try {
-    Write-Host "▸ Instalando Divinapp (windows/$Arch)..."
+    Write-Host "▸ Instalando Clear Path (windows/$Arch)..."
     $Downloaded = $false
     try {
         $ZipPath = Join-Path $TmpDir $Archive
         Invoke-WebRequest -Uri $Url -OutFile $ZipPath -UseBasicParsing
         Expand-Archive -Path $ZipPath -DestinationPath $TmpDir -Force
-        Copy-Item -Path (Join-Path $TmpDir "divinapp.exe") -Destination $BinPath -Force
+        Copy-Item -Path (Join-Path $TmpDir "clearpath.exe") -Destination $BinPath -Force
         $Downloaded = $true
         Write-Host "✓ Binário baixado de GitHub Releases."
     } catch {
@@ -36,13 +36,13 @@ try {
         if (Get-Command go -ErrorAction SilentlyContinue) {
             Write-Host "Nenhuma release encontrada ainda — compilando localmente com Go..."
             if ((Test-Path ".\go.mod") -and ((Get-Content ".\go.mod" -Raw) -match "github\.com/helvinho/Divinapp")) {
-                & go build -o $BinPath ./cmd/divinapp
+                & go build -o $BinPath ./cmd/clearpath
             } else {
                 $SrcDir = Join-Path $TmpDir "src"
                 & git clone --depth=1 "https://github.com/$Repo.git" $SrcDir
                 Push-Location $SrcDir
                 try {
-                    & go build -o $BinPath ./cmd/divinapp
+                    & go build -o $BinPath ./cmd/clearpath
                 } finally {
                     Pop-Location
                 }

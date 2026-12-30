@@ -65,11 +65,11 @@ func TestSystemShortcutsAndBreadcrumb(t *testing.T) {
 		t.Fatalf("expected 5 shortcuts (Home + 4 folders), got %d: %+v", len(shortcuts), shortcuts)
 	}
 
-	crumb := FormatBreadcrumb(filepath.Join(home, "Projetos", "Divinapp"), home, 80)
-	if crumb != "~ › Projetos › Divinapp" {
+	crumb := FormatBreadcrumb(filepath.Join(home, "Projetos", "Clear Path"), home, 80)
+	if crumb != "~ › Projetos › Clear Path" {
 		t.Fatalf("unexpected breadcrumb: %q", crumb)
 	}
-	short := FormatBreadcrumb(filepath.Join(home, "MuitoLongo", "Projetos", "Divinapp"), home, 22)
+	short := FormatBreadcrumb(filepath.Join(home, "MuitoLongo", "Projetos", "Clear Path"), home, 22)
 	if len([]rune(short)) > 22 {
 		t.Fatalf("truncated breadcrumb exceeded width 22: %q (%d runes)", short, len([]rune(short)))
 	}

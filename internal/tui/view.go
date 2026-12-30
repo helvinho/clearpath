@@ -56,7 +56,7 @@ func (m *Model) View() string {
 }
 
 func (m *Model) renderHeader(w int) string {
-	title := m.style(ansiBold+ansiTeal, "▸ Divinapp")
+	title := m.style(ansiBold+ansiTeal, "▸ Clear Path")
 	tagline := m.style(ansiGray, " · "+m.Msg.AppTagline)
 
 	var badges []string

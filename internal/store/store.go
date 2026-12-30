@@ -14,7 +14,7 @@ import (
 
 const (
 	MaxRecents    = 30
-	ConfigDirEnv  = "DIVINAPP_CONFIG_DIR"
+	ConfigDirEnv  = "CLEARPATH_CONFIG_DIR"
 	stateFileName = "state.json"
 )
 
@@ -33,14 +33,14 @@ type State struct {
 	Recents    []RecentEntry `json:"recents"`
 }
 
-// Store reads and writes Divinapp state atomically to disk.
+// Store reads and writes Clear Path state atomically to disk.
 type Store struct {
 	path  string
 	State State
 	Now   func() time.Time
 }
 
-// DefaultConfigDir resolves the base directory for Divinapp configuration.
+// DefaultConfigDir resolves the base directory for Clear Path configuration.
 func DefaultConfigDir() (string, error) {
 	if override := strings.TrimSpace(os.Getenv(ConfigDirEnv)); override != "" {
 		return override, nil
@@ -51,9 +51,9 @@ func DefaultConfigDir() (string, error) {
 		if herr != nil {
 			return "", err
 		}
-		return filepath.Join(home, ".config", "divinapp"), nil
+		return filepath.Join(home, ".config", "clearpath"), nil
 	}
-	return filepath.Join(base, "divinapp"), nil
+	return filepath.Join(base, "clearpath"), nil
 }
 
 // NewDefault creates a Store backed by the default OS config directory.

@@ -1,4 +1,4 @@
-# Divinapp
+# Clear Path
 
 **Navegue pelas pastas do seu computador pelo terminal sem decorar comandos complicados.**
 
@@ -8,16 +8,16 @@ Você abre o terminal no **macOS** ou no **Windows**, digita apenas:
 cd
 ```
 
-E **pronto**: o Divinapp abre embutido direto no seu `cd`, mostrando suas pastas, atalhos (Home, Área de Trabalho, Downloads, Documentos, Projetos), favoritos e recentes — com busca instantânea que funciona até sem acentos (`musica` encontra `Músicas`, `area` encontra `Área de Trabalho`).
+E **pronto**: o Clear Path abre embutido direto no seu `cd`, mostrando suas pastas, atalhos (Home, Área de Trabalho, Downloads, Documentos, Projetos), favoritos e recentes — com busca instantânea que funciona até sem acentos (`musica` encontra `Músicas`, `area` encontra `Área de Trabalho`).
 
 ```text
-▸ Divinapp · Navegação simples de pastas                                 [PT]
+▸ Clear Path · Navegação simples de pastas                               [PT]
 ~ › Projetos
 Buscar: █ digite o nome de qualquer pasta...
  Pastas aqui (5) · Atalhos e Favoritos (6) · Recentes (3)
 ─────────────────────────────────────────────────────────────────────────────
   ✓ Entrar nesta pasta (Projetos)      │ Prévia da pasta
-▸ ● Divinapp                           │ ~ › Projetos › Divinapp
+▸ ● Clear Path                         │ ~ › Projetos › Clear Path
   ● meus-sites                         │ 4 pasta(s) · 3 arquivo(s)
   ★ estudos                            │ ● cmd
   ● documentos-trabalho                │ ● internal
@@ -29,12 +29,12 @@ Buscar: █ digite o nome de qualquer pasta...
 
 ---
 
-## Como o `cd` funciona com o Divinapp
+## Como o `cd` funciona com o Clear Path
 
 | Você digita | O que acontece |
 | :--- | :--- |
 | `cd` | Abre o navegador visual de pastas. Escolha com as setas e aperte `Enter` para entrar! |
-| `cd musica` | Se a pasta não existir com esse nome exato, abre o Divinapp **já filtrando** por `musica` (ignora acentos e maiúsculas!). |
+| `cd musica` | Se a pasta não existir com esse nome exato, abre o Clear Path **já filtrando** por `musica` (ignora acentos e maiúsculas!). |
 | `cd Documentos` | Se a pasta existe exatamente ali, entra na hora **e** salva nos Recentes. |
 | `cd meus projetos` | Funciona mesmo com espaços no nome da pasta, sem precisar de aspas. |
 | `cd ..` / `cd ~` / `cd -` | Continua funcionando normalmente como você já espera. |
@@ -65,28 +65,28 @@ irm https://raw.githubusercontent.com/helvinho/Divinapp/main/scripts/install.ps1
 
 Depois feche e abra o terminal novamente (ou execute `. $PROFILE`).
 
-> **Dica para CMD (Prompt de Comando):** ao rodar `divinapp setup`, o Divinapp também cria `%LOCALAPPDATA%\divinapp\init.cmd` com o atalho `doskey cd=...` e mostra o caminho para usar na sessão ou no `AutoRun`.
+> **Dica para CMD (Prompt de Comando):** ao rodar `clearpath setup`, o Clear Path também cria `%LOCALAPPDATA%\clearpath\init.cmd` com o atalho `doskey cd=...` e mostra o caminho para usar na sessão ou no `AutoRun`.
 
 ### Compilando direto do código-fonte (agora mesmo, antes da tag `v1.0.0`)
 
-O Divinapp é escrito em **Go puro sem dependências externas** — compila em segundos em um único binário leve (~2–3 MB):
+O Clear Path é escrito em **Go puro sem dependências externas** — compila em segundos em um único binário leve (~2–3 MB):
 
 **macOS / Linux:**
 ```bash
 git clone https://github.com/helvinho/Divinapp.git
 cd Divinapp
 mkdir -p ~/.local/bin
-go build -o ~/.local/bin/divinapp ./cmd/divinapp
-~/.local/bin/divinapp setup
+go build -o ~/.local/bin/clearpath ./cmd/clearpath
+~/.local/bin/clearpath setup
 ```
 
 **Windows (PowerShell):**
 ```powershell
 git clone https://github.com/helvinho/Divinapp.git
 cd Divinapp
-New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\divinapp" | Out-Null
-go build -o "$env:LOCALAPPDATA\divinapp\divinapp.exe" ./cmd/divinapp
-& "$env:LOCALAPPDATA\divinapp\divinapp.exe" setup
+New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\clearpath" | Out-Null
+go build -o "$env:LOCALAPPDATA\clearpath\clearpath.exe" ./cmd/clearpath
+& "$env:LOCALAPPDATA\clearpath\clearpath.exe" setup
 ```
 
 ---
@@ -115,12 +115,12 @@ No Windows, quando você chega na raiz de um disco (`C:\`), aparece a opção **
 ## Comandos extras da CLI
 
 ```bash
-divinapp setup                    # Embute no cd dos seus shells detectados
-divinapp setup --shell zsh        # Instala apenas em um shell específico (zsh, bash, powershell, cmd)
-divinapp status                   # Mostra onde está instalado, binário, config e idioma
-divinapp config lang en           # Muda o idioma padrão para inglês (ou 'pt')
-divinapp config hidden on         # Exibe pastas ocultas por padrão (ou 'off')
-divinapp uninstall                # Remove tudo de forma limpa e volta ao cd original
+clearpath setup                    # Embute no cd dos seus shells detectados
+clearpath setup --shell zsh        # Instala apenas em um shell específico (zsh, bash, powershell, cmd)
+clearpath status                   # Mostra onde está instalado, binário, config e idioma
+clearpath config lang en           # Muda o idioma padrão para inglês (ou 'pt')
+clearpath config hidden on         # Exibe pastas ocultas por padrão (ou 'off')
+clearpath uninstall                # Remove tudo de forma limpa e volta ao cd original
 ```
 
 ---
@@ -130,22 +130,22 @@ divinapp uninstall                # Remove tudo de forma limpa e volta ao cd ori
 Para voltar ao `cd` padrão do sistema a qualquer momento:
 
 ```bash
-divinapp uninstall
+clearpath uninstall
 ```
 
-O comando remove apenas o bloco `# >>> divinapp initialize >>> ... # <<< divinapp initialize <<<` do seu perfil sem tocar no resto das suas configurações.
+O comando remove apenas o bloco `# >>> clearpath initialize >>> ... # <<< clearpath initialize <<<` do seu perfil sem tocar no resto das suas configurações.
 
 ---
 
 ## English Summary
 
-**Divinapp** is a zero-dependency Go terminal folder navigator embedded directly into your `cd` command on **macOS, Windows, and Linux**.
+**Clear Path** is a zero-dependency Go terminal folder navigator embedded directly into your `cd` command on **macOS, Windows, and Linux**.
 
 - Type `cd` with no arguments to browse visually with live folder previews, system shortcuts (`Home`, `Desktop`, `Downloads`, `Documents`, `Projects`), favorites (`Ctrl+F`), and recents.
 - Type `cd <partial>` (accent-insensitive fuzzy search) to jump straight to matching folders anywhere.
 - Existing paths (`cd Documents`, `cd ..`, `cd ~`, `cd -`, or even unquoted names with spaces) keep working natively and get logged into recents.
-- Switch between **Portuguese (PT-BR)** and **English (EN)** anytime with `Ctrl+L` or `divinapp config lang en`.
-- Cleanly uninstall anytime with `divinapp uninstall`.
+- Switch between **Portuguese (PT-BR)** and **English (EN)** anytime with `Ctrl+L` or `clearpath config lang en`.
+- Cleanly uninstall anytime with `clearpath uninstall`.
 
 ## Licença
 

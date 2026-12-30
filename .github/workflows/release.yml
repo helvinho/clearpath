@@ -27,9 +27,9 @@ jobs:
             local os="$1" arch="$2"
             local stage="dist/stage_${os}_${arch}"
             mkdir -p "$stage"
-            GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags="-s -w" -o "$stage/divinapp" ./cmd/divinapp
+            GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags="-s -w" -o "$stage/clearpath" ./cmd/clearpath
             cp README.md LICENSE "$stage/"
-            tar -czf "dist/divinapp_${os}_${arch}.tar.gz" -C "$stage" divinapp README.md LICENSE
+            tar -czf "dist/clearpath_${os}_${arch}.tar.gz" -C "$stage" clearpath README.md LICENSE
             rm -rf "$stage"
           }
 
@@ -37,9 +37,9 @@ jobs:
             local arch="$1"
             local stage="dist/stage_windows_${arch}"
             mkdir -p "$stage"
-            GOOS=windows GOARCH="$arch" go build -trimpath -ldflags="-s -w" -o "$stage/divinapp.exe" ./cmd/divinapp
+            GOOS=windows GOARCH="$arch" go build -trimpath -ldflags="-s -w" -o "$stage/clearpath.exe" ./cmd/clearpath
             cp README.md LICENSE "$stage/"
-            (cd "$stage" && zip -q "../divinapp_windows_${arch}.zip" divinapp.exe README.md LICENSE)
+            (cd "$stage" && zip -q "../clearpath_windows_${arch}.zip" clearpath.exe README.md LICENSE)
             rm -rf "$stage"
           }
 
@@ -49,7 +49,7 @@ jobs:
           build_windows amd64
           build_windows arm64
 
-          (cd dist && sha256sum divinapp_*.tar.gz divinapp_*.zip > checksums.txt)
+          (cd dist && sha256sum clearpath_*.tar.gz clearpath_*.zip > checksums.txt)
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2

@@ -17,7 +17,7 @@ func TestSetupIdempotentAndUninstall(t *testing.T) {
 
 	opts := Options{
 		Shell:      "zsh",
-		BinaryPath: "/usr/local/bin/divinapp",
+		BinaryPath: "/usr/local/bin/clearpath",
 		HomeDir:    home,
 		OS:         "darwin",
 	}
@@ -49,7 +49,7 @@ func TestSetupIdempotentAndUninstall(t *testing.T) {
 		t.Fatalf("expected profile installed, got %+v (err=%v)", profiles, err)
 	}
 
-	// Uninstall should cleanly remove only Divinapp's block.
+	// Uninstall should cleanly remove only Clear Path's block.
 	removed, err := Uninstall(opts)
 	if err != nil || len(removed) != 1 {
 		t.Fatalf("Uninstall failed: removed=%+v err=%v", removed, err)
@@ -61,7 +61,7 @@ func TestSetupIdempotentAndUninstall(t *testing.T) {
 }
 
 func TestRenderPowerShellRemovesAlias(t *testing.T) {
-	script, err := RenderScript("powershell", `C:\Users\me\AppData\Local\divinapp\divinapp.exe`)
+	script, err := RenderScript("powershell", `C:\Users\me\AppData\Local\clearpath\clearpath.exe`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +78,7 @@ func TestCmdSetupAndUninstall(t *testing.T) {
 	localApp := filepath.Join(home, "LocalApp")
 	opts := Options{
 		Shell:      "cmd",
-		BinaryPath: `C:\divinapp.exe`,
+		BinaryPath: `C:\clearpath.exe`,
 		HomeDir:    home,
 		LocalApp:   localApp,
 		OS:         "windows",
