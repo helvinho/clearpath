@@ -1,0 +1,20 @@
+# Binaries
+/divinapp
+/divinapp.exe
+/divinapp-*
+/dist/
+/bin/
+
+# Test and coverage
+*.test
+*.out
+coverage.txt
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+.vscode/
+.idea/
