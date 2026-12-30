@@ -117,6 +117,8 @@ No Windows, quando você chega na raiz de um disco (`C:\`), aparece a opção **
 ```bash
 clearpath setup                    # Embute no cd dos seus shells detectados
 clearpath setup --shell zsh        # Instala apenas em um shell específico (zsh, bash, powershell, cmd)
+clearpath update                   # Atualiza para a última versão (verifica SHA-256)
+clearpath update --check           # Só checa se existe versão nova sem baixar
 clearpath status                   # Mostra onde está instalado, binário, config e idioma
 clearpath config lang en           # Muda o idioma padrão para inglês (ou 'pt')
 clearpath config hidden on         # Exibe pastas ocultas por padrão (ou 'off')

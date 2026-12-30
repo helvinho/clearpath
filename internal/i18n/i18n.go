@@ -124,6 +124,11 @@ type Messages struct {
 	CLIErrUnknownCmd     string
 	CLIErrInvalidShell   string
 	CLIErrNoTerminal     string
+	CLIUpdateChecking    string
+	CLIUpdateUpToDate    string
+	CLIUpdateAvailable   string
+	CLIUpdateSuccess     string
+	CLIUpdateFailed      string
 }
 
 var ptMessages = Messages{
@@ -232,6 +237,11 @@ var ptMessages = Messages{
 	CLIErrUnknownCmd:     "Comando desconhecido: %q. Use 'clearpath --help' para ver as opções.",
 	CLIErrInvalidShell:   "Shell não suportado: %q (use: zsh, bash, powershell ou cmd).",
 	CLIErrNoTerminal:     "Não foi possível abrir o modo interativo do terminal: %v",
+	CLIUpdateChecking:    "Verificando atualizações em github.com/helvinho/clearpath...",
+	CLIUpdateUpToDate:    "Você já está na versão mais recente (%s).",
+	CLIUpdateAvailable:   "Nova versão disponível: %s (você está na %s). Rode 'clearpath update' para atualizar.",
+	CLIUpdateSuccess:     "Clear Path atualizado com sucesso: %s → %s (SHA-256 verificado).",
+	CLIUpdateFailed:      "Não foi possível atualizar: %v",
 }
 
 var enMessages = Messages{
@@ -340,6 +350,11 @@ var enMessages = Messages{
 	CLIErrUnknownCmd:     "Unknown command: %q. Run 'clearpath --help' for options.",
 	CLIErrInvalidShell:   "Unsupported shell: %q (use: zsh, bash, powershell, or cmd).",
 	CLIErrNoTerminal:     "Could not open interactive terminal mode: %v",
+	CLIUpdateChecking:    "Checking for updates at github.com/helvinho/clearpath...",
+	CLIUpdateUpToDate:    "You are already on the latest version (%s).",
+	CLIUpdateAvailable:   "New version available: %s (current: %s). Run 'clearpath update' to install.",
+	CLIUpdateSuccess:     "Clear Path updated successfully: %s → %s (SHA-256 verified).",
+	CLIUpdateFailed:      "Update failed: %v",
 }
 
 // NormalizeLang normalizes user or env language tags to "pt" or "en".
