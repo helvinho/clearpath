@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/helvinho/Divinapp/internal/i18n"
+	"github.com/helvinho/clearpath/internal/i18n"
 )
 
 const (

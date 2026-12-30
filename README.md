@@ -48,7 +48,7 @@ Buscar: █ digite o nome de qualquer pasta...
 Com o script automático (baixa a release quando disponível ou compila localmente se você tiver o Go instalado):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/helvinho/Divinapp/main/scripts/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/helvinho/clearpath/main/scripts/install.sh | sh
 ```
 
 Depois reinicie o terminal ou execute:
@@ -60,7 +60,7 @@ source ~/.zshrc   # ou source ~/.bashrc no bash
 ### Windows (PowerShell 5.1 / PowerShell 7)
 
 ```powershell
-irm https://raw.githubusercontent.com/helvinho/Divinapp/main/scripts/install.ps1 | iex
+irm https://raw.githubusercontent.com/helvinho/clearpath/main/scripts/install.ps1 | iex
 ```
 
 Depois feche e abra o terminal novamente (ou execute `. $PROFILE`).
@@ -73,8 +73,8 @@ O Clear Path é escrito em **Go puro sem dependências externas** — compila em
 
 **macOS / Linux:**
 ```bash
-git clone https://github.com/helvinho/Divinapp.git
-cd Divinapp
+git clone https://github.com/helvinho/clearpath.git
+cd clearpath
 mkdir -p ~/.local/bin
 go build -o ~/.local/bin/clearpath ./cmd/clearpath
 ~/.local/bin/clearpath setup
@@ -82,8 +82,8 @@ go build -o ~/.local/bin/clearpath ./cmd/clearpath
 
 **Windows (PowerShell):**
 ```powershell
-git clone https://github.com/helvinho/Divinapp.git
-cd Divinapp
+git clone https://github.com/helvinho/clearpath.git
+cd clearpath
 New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\clearpath" | Out-Null
 go build -o "$env:LOCALAPPDATA\clearpath\clearpath.exe" ./cmd/clearpath
 & "$env:LOCALAPPDATA\clearpath\clearpath.exe" setup

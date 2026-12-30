@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
 set -eu
 
-REPO="helvinho/Divinapp"
+REPO="helvinho/clearpath"
 INSTALL_DIR="${CLEARPATH_INSTALL_DIR:-$HOME/.local/bin}"
 BIN_PATH="$INSTALL_DIR/clearpath"
 
@@ -74,7 +74,7 @@ if [ "$DOWNLOADED" -eq 1 ]; then
   echo "✓ Binário baixado de GitHub Releases."
 elif command -v go >/dev/null 2>&1; then
   echo "Nenhuma release encontrada ainda — compilando localmente com Go..."
-  if [ -f "./go.mod" ] && grep -q "github.com/helvinho/Divinapp" "./go.mod"; then
+  if [ -f "./go.mod" ] && grep -q "github.com/helvinho/clearpath" "./go.mod"; then
     go build -o "$BIN_PATH" ./cmd/clearpath
   else
     git clone --depth=1 "https://github.com/${REPO}.git" "$TMP_DIR/src"

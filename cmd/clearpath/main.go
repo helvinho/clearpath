@@ -7,10 +7,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/helvinho/Divinapp/internal/i18n"
-	"github.com/helvinho/Divinapp/internal/shell"
-	"github.com/helvinho/Divinapp/internal/store"
-	"github.com/helvinho/Divinapp/internal/tui"
+	"github.com/helvinho/clearpath/internal/i18n"
+	"github.com/helvinho/clearpath/internal/shell"
+	"github.com/helvinho/clearpath/internal/store"
+	"github.com/helvinho/clearpath/internal/tui"
 )
 
 const version = "0.1.0"

@@ -9,11 +9,11 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/helvinho/Divinapp/internal/fsnav"
-	"github.com/helvinho/Divinapp/internal/i18n"
-	"github.com/helvinho/Divinapp/internal/search"
-	"github.com/helvinho/Divinapp/internal/store"
-	"github.com/helvinho/Divinapp/internal/term"
+	"github.com/helvinho/clearpath/internal/fsnav"
+	"github.com/helvinho/clearpath/internal/i18n"
+	"github.com/helvinho/clearpath/internal/search"
+	"github.com/helvinho/clearpath/internal/store"
+	"github.com/helvinho/clearpath/internal/term"
 )
 
 // Tab selects the active navigation pane.

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/helvinho/Divinapp/internal/store"
+	"github.com/helvinho/clearpath/internal/store"
 )
 
 func TestCLIVersionHelpConfigAndRecord(t *testing.T) {

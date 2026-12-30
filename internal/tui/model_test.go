@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/helvinho/Divinapp/internal/store"
-	"github.com/helvinho/Divinapp/internal/term"
+	"github.com/helvinho/clearpath/internal/store"
+	"github.com/helvinho/clearpath/internal/term"
 )
 
 func setupTestTree(t *testing.T) (home string, cfgDir string) {

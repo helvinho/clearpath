@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/helvinho/Divinapp/internal/fsnav"
-	"github.com/helvinho/Divinapp/internal/term"
+	"github.com/helvinho/clearpath/internal/fsnav"
+	"github.com/helvinho/clearpath/internal/term"
 )
 
 const (

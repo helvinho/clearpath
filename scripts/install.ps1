@@ -1,6 +1,6 @@
 $ErrorActionPreference = "Stop"
 
-$Repo = "helvinho/Divinapp"
+$Repo = "helvinho/clearpath"
 $InstallDir = if ($env:CLEARPATH_INSTALL_DIR) { $env:CLEARPATH_INSTALL_DIR } else { Join-Path $env:LOCALAPPDATA "clearpath" }
 $BinPath = Join-Path $InstallDir "clearpath.exe"
 
@@ -35,7 +35,7 @@ try {
     if (-not $Downloaded) {
         if (Get-Command go -ErrorAction SilentlyContinue) {
             Write-Host "Nenhuma release encontrada ainda — compilando localmente com Go..."
-            if ((Test-Path ".\go.mod") -and ((Get-Content ".\go.mod" -Raw) -match "github\.com/helvinho/Divinapp")) {
+            if ((Test-Path ".\go.mod") -and ((Get-Content ".\go.mod" -Raw) -match "github\.com/helvinho/clearpath")) {
                 & go build -o $BinPath ./cmd/clearpath
             } else {
                 $SrcDir = Join-Path $TmpDir "src"
