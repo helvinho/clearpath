@@ -13,6 +13,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -27,6 +28,16 @@ func TestCompareVersions(t *testing.T) {
 		{"0.1.2", "v0.1.10", -1},
 		{"0.2.0", "0.1.9", 1},
 		{"1.0.0", "0.9.9", 1},
+		{"0.2.0-rc.1", "0.2.0", -1},
+		{"0.2.0", "0.2.0-rc.1", 1},
+		{"0.2.0-rc.1", "0.2.0-rc.2", -1},
+		{"0.2.0-rc.10", "0.2.0-rc.2", 1},
+		{"0.2.0-alpha", "0.2.0-alpha.1", -1},
+		{"0.2.0-alpha.1", "0.2.0-beta", -1},
+		{"0.2.0-1", "0.2.0-alpha", -1},
+		{"0.2.0-rc.1+build.5", "0.2.0-rc.1", 0},
+		{"v0.2.0-rc.1", "0.2.0-rc.1", 0},
+		{"1.0.0-alpha", "0.9.9", 1},
 	}
 	for _, tc := range cases {
 		if got := CompareVersions(tc.a, tc.b); got != tc.want {
@@ -192,5 +203,53 @@ func TestExtractFromZip(t *testing.T) {
 	got, err := os.ReadFile(outPath)
 	if err != nil || !bytes.Equal(got, want) {
 		t.Fatalf("got %q (err=%v), want %q", string(got), err, string(want))
+	}
+}
+
+func TestLookupChecksumRejectsMalformedHash(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "checksums.txt")
+	archive := "clearpath_darwin_arm64.tar.gz"
+
+	if err := os.WriteFile(path, []byte("not-a-sha256  "+archive+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := lookupChecksum(path, archive); err == nil {
+		t.Fatal("expected malformed checksum to be rejected")
+	}
+
+	good := strings.Repeat("AB", 32)
+	if err := os.WriteFile(path, []byte(good+"  "+archive+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got, err := lookupChecksum(path, archive)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got != strings.ToLower(good) {
+		t.Fatalf("got %q, want lowercase %q", got, strings.ToLower(good))
+	}
+}
+
+func TestDownloadFileEnforcesSizeLimit(t *testing.T) {
+	payload := bytes.Repeat([]byte("x"), 4096)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Flush headers first so the response is streamed without Content-Length,
+		// exercising the streaming limit rather than only the header check.
+		w.(http.Flusher).Flush()
+		_, _ = w.Write(payload)
+	}))
+	defer srv.Close()
+
+	dest := filepath.Join(t.TempDir(), "download.bin")
+	if err := downloadFile(srv.Client(), srv.URL, dest, 1024); err == nil {
+		t.Fatal("expected oversized download to be rejected")
+	}
+	if err := downloadFile(srv.Client(), srv.URL, dest, int64(len(payload))); err != nil {
+		t.Fatalf("download within limit failed: %v", err)
+	}
+	got, err := os.ReadFile(dest)
+	if err != nil || !bytes.Equal(got, payload) {
+		t.Fatalf("unexpected downloaded content (err=%v, len=%d)", err, len(got))
 	}
 }

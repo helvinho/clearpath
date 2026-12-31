@@ -24,6 +24,11 @@ const (
 	// DefaultAPIBase is the GitHub API endpoint used only when the user explicitly runs `clearpath update`.
 	DefaultAPIBase = "https://api.github.com"
 	DefaultRepo    = "helvinho/clearpath"
+
+	// Safety caps so a misbehaving server or redirect cannot fill the disk.
+	maxChecksumsSize = 1 << 20   // 1 MiB is far more than checksums.txt will ever need.
+	maxArchiveSize   = 64 << 20  // 64 MiB; the release archive is ~2-3 MiB.
+	maxBinarySize    = 128 << 20 // 128 MiB uncompressed ceiling for the binary itself.
 )
 
 // ReleaseAsset describes a file attached to a GitHub Release.
@@ -105,38 +110,118 @@ func expectedBinaryName(osName string) string {
 	return "clearpath"
 }
 
+type semver struct {
+	nums [3]int
+	pre  []string
+}
+
 // CompareVersions compares two semver strings (e.g. "0.1.1" vs "v0.2.0").
 // Returns -1 if a < b, 0 if a == b, 1 if a > b.
+// Pre-release identifiers sort before the corresponding stable release
+// (0.2.0-rc.1 < 0.2.0), following SemVer 2.0 precedence rules.
 func CompareVersions(a, b string) int {
 	pa := parseVersion(a)
 	pb := parseVersion(b)
 	for i := 0; i < 3; i++ {
-		if pa[i] < pb[i] {
+		if pa.nums[i] < pb.nums[i] {
 			return -1
 		}
-		if pa[i] > pb[i] {
+		if pa.nums[i] > pb.nums[i] {
 			return 1
 		}
 	}
-	return 0
+	switch {
+	case len(pa.pre) == 0 && len(pb.pre) == 0:
+		return 0
+	case len(pa.pre) == 0:
+		return 1
+	case len(pb.pre) == 0:
+		return -1
+	}
+	return comparePrerelease(pa.pre, pb.pre)
 }
 
-func parseVersion(v string) [3]int {
+func parseVersion(v string) semver {
 	v = strings.TrimSpace(v)
 	v = strings.TrimPrefix(v, "v")
 	v = strings.TrimPrefix(v, "V")
-	if idx := strings.IndexAny(v, "-+"); idx >= 0 {
+	// Build metadata (+...) never affects precedence.
+	if idx := strings.IndexByte(v, '+'); idx >= 0 {
+		v = v[:idx]
+	}
+	var pre []string
+	if idx := strings.IndexByte(v, '-'); idx >= 0 {
+		if raw := v[idx+1:]; raw != "" {
+			pre = strings.Split(raw, ".")
+		}
 		v = v[:idx]
 	}
 	parts := strings.Split(v, ".")
-	var out [3]int
+	var out semver
 	for i := 0; i < 3 && i < len(parts); i++ {
 		n, err := strconv.Atoi(parts[i])
 		if err == nil && n >= 0 {
-			out[i] = n
+			out.nums[i] = n
 		}
 	}
+	out.pre = pre
 	return out
+}
+
+func comparePrerelease(a, b []string) int {
+	n := len(a)
+	if len(b) < n {
+		n = len(b)
+	}
+	for i := 0; i < n; i++ {
+		if c := comparePrereleaseIdent(a[i], b[i]); c != 0 {
+			return c
+		}
+	}
+	switch {
+	case len(a) < len(b):
+		return -1
+	case len(a) > len(b):
+		return 1
+	default:
+		return 0
+	}
+}
+
+func comparePrereleaseIdent(a, b string) int {
+	an, bn := isNumericIdent(a), isNumericIdent(b)
+	switch {
+	case an && bn:
+		// Compare as arbitrarily large non-negative integers.
+		at := strings.TrimLeft(a, "0")
+		bt := strings.TrimLeft(b, "0")
+		if len(at) != len(bt) {
+			if len(at) < len(bt) {
+				return -1
+			}
+			return 1
+		}
+		return strings.Compare(at, bt)
+	case an:
+		// Numeric identifiers always have lower precedence than alphanumeric ones.
+		return -1
+	case bn:
+		return 1
+	default:
+		return strings.Compare(a, b)
+	}
+}
+
+func isNumericIdent(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 // CleanupOldBinary removes a leftover .old executable created during a previous Windows self-update.
@@ -204,7 +289,7 @@ func CheckOrUpdate(opts Options) (Result, error) {
 	defer os.RemoveAll(tmpDir)
 
 	checksumsPath := filepath.Join(tmpDir, "checksums.txt")
-	if err := downloadFile(opts.Client, checksumsURL, checksumsPath); err != nil {
+	if err := downloadFile(opts.Client, checksumsURL, checksumsPath, maxChecksumsSize); err != nil {
 		return res, fmt.Errorf("failed to download checksums.txt: %w", err)
 	}
 	expectedHash, err := lookupChecksum(checksumsPath, archiveName)
@@ -213,7 +298,7 @@ func CheckOrUpdate(opts Options) (Result, error) {
 	}
 
 	archivePath := filepath.Join(tmpDir, archiveName)
-	if err := downloadFile(opts.Client, archiveURL, archivePath); err != nil {
+	if err := downloadFile(opts.Client, archiveURL, archivePath, maxArchiveSize); err != nil {
 		return res, fmt.Errorf("failed to download %s: %w", archiveName, err)
 	}
 
@@ -273,7 +358,7 @@ func fetchLatestRelease(client *http.Client, apiBase, repo string) (Release, err
 	return rel, nil
 }
 
-func downloadFile(client *http.Client, url, dest string) error {
+func downloadFile(client *http.Client, url, dest string, maxBytes int64) error {
 	req, err := http.NewRequest(http.MethodGet, url, nil)
 	if err != nil {
 		return err
@@ -289,17 +374,34 @@ func downloadFile(client *http.Client, url, dest string) error {
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("HTTP %d", resp.StatusCode)
 	}
+	if maxBytes > 0 && resp.ContentLength > maxBytes {
+		return fmt.Errorf("download from %s is too large (%d bytes, limit %d)", url, resp.ContentLength, maxBytes)
+	}
 
 	f, err := os.Create(dest)
 	if err != nil {
 		return err
 	}
-	defer f.Close()
 
-	if _, err := io.Copy(f, resp.Body); err != nil {
+	// Read at most maxBytes+1 so we can detect (and reject) oversized bodies
+	// even when the server does not send a Content-Length header.
+	var written int64
+	if maxBytes > 0 {
+		written, err = io.Copy(f, io.LimitReader(resp.Body, maxBytes+1))
+	} else {
+		written, err = io.Copy(f, resp.Body)
+	}
+	closeErr := f.Close()
+	if err != nil {
 		return err
 	}
-	return f.Close()
+	if closeErr != nil {
+		return closeErr
+	}
+	if maxBytes > 0 && written > maxBytes {
+		return fmt.Errorf("download from %s exceeds the safety limit of %d bytes", url, maxBytes)
+	}
+	return nil
 }
 
 func lookupChecksum(checksumsPath, targetName string) (string, error) {
@@ -317,13 +419,30 @@ func lookupChecksum(checksumsPath, targetName string) (string, error) {
 		}
 		name := strings.TrimPrefix(fields[1], "*")
 		if name == targetName || filepath.Base(name) == targetName {
-			return fields[0], nil
+			sum := strings.ToLower(fields[0])
+			if !isSHA256Hex(sum) {
+				return "", fmt.Errorf("invalid SHA-256 checksum for %s in checksums.txt", targetName)
+			}
+			return sum, nil
 		}
 	}
 	if err := scanner.Err(); err != nil {
 		return "", err
 	}
 	return "", fmt.Errorf("checksum not found for %s in checksums.txt", targetName)
+}
+
+func isSHA256Hex(s string) bool {
+	if len(s) != sha256.Size*2 {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
+			return false
+		}
+	}
+	return true
 }
 
 func fileSHA256(path string) (string, error) {
@@ -367,9 +486,14 @@ func extractFromTarGz(archivePath, targetName, destPath string) error {
 			if err != nil {
 				return err
 			}
-			if _, err := io.Copy(out, tr); err != nil {
+			n, err := io.Copy(out, io.LimitReader(tr, maxBinarySize+1))
+			if err != nil {
 				_ = out.Close()
 				return err
+			}
+			if n > maxBinarySize {
+				_ = out.Close()
+				return fmt.Errorf("%s inside %s exceeds the maximum binary size", targetName, filepath.Base(archivePath))
 			}
 			return out.Close()
 		}
@@ -386,6 +510,9 @@ func extractFromZip(archivePath, targetName, destPath string) error {
 
 	for _, entry := range zr.File {
 		if filepath.Base(entry.Name) == targetName && !entry.FileInfo().IsDir() {
+			if entry.UncompressedSize64 > uint64(maxBinarySize) {
+				return fmt.Errorf("%s inside %s exceeds the maximum binary size", targetName, filepath.Base(archivePath))
+			}
 			rc, err := entry.Open()
 			if err != nil {
 				return err
@@ -395,10 +522,16 @@ func extractFromZip(archivePath, targetName, destPath string) error {
 				_ = rc.Close()
 				return err
 			}
-			if _, err := io.Copy(out, rc); err != nil {
+			n, err := io.Copy(out, io.LimitReader(rc, maxBinarySize+1))
+			if err != nil {
 				_ = rc.Close()
 				_ = out.Close()
 				return err
+			}
+			if n > maxBinarySize {
+				_ = rc.Close()
+				_ = out.Close()
+				return fmt.Errorf("%s inside %s exceeds the maximum binary size", targetName, filepath.Base(archivePath))
 			}
 			_ = rc.Close()
 			return out.Close()
