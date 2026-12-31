@@ -31,7 +31,7 @@ Y **Clear Path** se abre directamente dentro de tu `cd` con:
 - **Búsqueda recursiva instantánea en subcarpetas** (encuentra carpetas dentro de `Documentos`, `Escritorio`, `Descargas`, `Proyectos`, etc., incluso desde otro directorio)
 - **Búsqueda difusa sin acentos** (`musica` encuentra `Músicas`, `area` encuentra `Área de Trabalho`)
 - **Atajos, favoritos (`★`) y recientes** integrados
-- **Interfaz bilingüe** (`PT-BR` y `EN`, cambia cuando quieras con `Ctrl+L`)
+- **Interfaz bilingüe** (`PT-BR` y `EN`; sigue el idioma del sistema en la primera ejecución y cambia cuando quieras con `Ctrl+L`)
 
 ```text
 ▸ Clear Path · Easy folder navigation                                    [EN]
@@ -86,7 +86,7 @@ Reinicia la terminal (o ejecuta `. $PROFILE`) y escribe simplemente `cd`.
 
 ### Compilar desde el código fuente
 
-Clear Path está escrito en **Go 1.24 puro sin dependencias externas** (binario único de ~2.3 MB):
+Clear Path está escrito en **Go 1.24 puro sin dependencias externas** (un único binario autocontenido):
 
 ```bash
 git clone https://github.com/helvinho/clearpath.git
@@ -123,7 +123,7 @@ O comprueba si hay una nueva versión sin descargar nada:
 clearpath update --check
 ```
 
-Las actualizaciones se descargan únicamente desde [GitHub Releases](https://github.com/helvinho/clearpath/releases), verifican el hash **SHA-256** en `checksums.txt` y reemplazan el binario de forma segura sin tocar tus favoritos, recientes ni ajustes.
+Las actualizaciones se descargan únicamente desde [GitHub Releases](https://github.com/helvinho/clearpath/releases), verifican el hash **SHA-256** en `checksums.txt` y reemplazan el binario de forma segura sin tocar tus favoritos, recientes ni ajustes. Los scripts de instalación (`install.sh` e `install.ps1`) también verifican el mismo hash **SHA-256** antes de extraer cualquier archivo de la release.
 
 ---
 
@@ -141,6 +141,7 @@ Las actualizaciones se descargan únicamente desde [GitHub Releases](https://git
 | `Ctrl+O` | Mostrar u ocultar carpetas ocultas (`.git`, `.config`, etc.) |
 | `Ctrl+L` | Cambiar el idioma de la interfaz entre **Inglés (EN)** y **Portugués (PT-BR)** |
 | `Ctrl+U` | Limpiar el campo de búsqueda |
+| `Ctrl+Z` | Suspender Clear Path y volver a la shell; ejecuta `fg` para reanudar (macOS/Linux) |
 | `Esc` | Limpiar la búsqueda (o salir sin cambiar de carpeta) |
 | `Ctrl+C` | Salir inmediatamente |
 
@@ -150,10 +151,10 @@ En Windows, al llegar a la raíz de un disco (`C:\`), aparece **⊞ Cambiar disc
 
 ## Búsqueda rápida y privacidad por diseño
 
-- **Búsqueda recursiva veloz:** utiliza un recorrido en anchura (BFS) limitado (hasta 4 niveles desde la carpeta actual y 3 niveles en atajos, máximo 4.000 carpetas) con caché en memoria. Solo lee nombres de carpetas y omite directorios pesados (`node_modules`, `.git`, `Library`, `AppData`, cachés, `.venv`).
+- **Búsqueda recursiva veloz:** utiliza un recorrido en anchura (BFS) limitado (hasta 4 niveles desde la carpeta actual y 3 niveles en atajos, máximo 4.000 carpetas). El índice se guarda en caché en `index-cache.json` y se reutiliza mientras la fecha de modificación de las carpetas escaneadas no cambie, así las carpetas nuevas, renombradas o eliminadas aparecen al instante. Solo lee nombres de carpetas y omite directorios pesados (`node_modules`, `.git`, cachés, `.venv`, `Library`/`AppData` directamente bajo tu carpeta personal y árboles `vendor` de Go).
 - **100% sin conexión por defecto:** **cero telemetría**, **cero analíticas** y **cero llamadas de red en segundo plano**. El único comando que usa la red es `clearpath update`, y solo cuando tú lo ejecutas.
 - **Cero dependencias externas en Go:** solo utiliza la biblioteca estándar de Go, por lo que todo el código es fácil de auditar.
-- **Solo almacenamiento local:** idioma, preferencia de ocultas, favoritos y hasta 30 carpetas recientes se guardan en:
+- **Solo almacenamiento local:** idioma, preferencia de ocultas, favoritos, hasta 30 carpetas recientes y la caché de nombres de carpetas (`index-cache.json`) se guardan en:
   - **macOS:** `~/Library/Application Support/clearpath/state.json`
   - **Windows:** `%AppData%\clearpath\state.json`
   - **Linux:** `~/.config/clearpath/state.json`

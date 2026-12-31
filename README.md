@@ -31,7 +31,7 @@ And **Clear Path** opens right inside your `cd` command with:
 - **Instant recursive subfolder search** (finds folders inside `Documents`, `Desktop`, `Downloads`, `Projects`, etc. even when you're in a different directory)
 - **Accent-insensitive fuzzy matching** (`musica` matches `Músicas`, `area` matches `Área de Trabalho`)
 - **Built-in shortcuts, favorites (`★`), and recents**
-- **Bilingual UI** (`PT-BR` and `EN`, switch anytime with `Ctrl+L`)
+- **Bilingual UI** (`PT-BR` and `EN`; follows your system language on first run and switches anytime with `Ctrl+L`)
 
 ```text
 ▸ Clear Path · Easy folder navigation                                    [EN]
@@ -86,7 +86,7 @@ Restart your terminal (or run `. $PROFILE`) and just type `cd`.
 
 ### Build from Source
 
-Clear Path is written in **pure Go 1.24 with zero external dependencies** (~2.3 MB single binary):
+Clear Path is written in **pure Go 1.24 with zero external dependencies** (a single self-contained binary):
 
 ```bash
 git clone https://github.com/helvinho/clearpath.git
@@ -123,7 +123,7 @@ Or check if a newer version is available without downloading anything:
 clearpath update --check
 ```
 
-Updates download strictly from [GitHub Releases](https://github.com/helvinho/clearpath/releases), verify the **SHA-256** checksum against `checksums.txt`, and replace the binary safely without touching your favorites, recents, or settings.
+Updates download strictly from [GitHub Releases](https://github.com/helvinho/clearpath/releases), verify the **SHA-256** checksum against `checksums.txt`, and replace the binary safely without touching your favorites, recents, or settings. The install scripts (`install.sh` and `install.ps1`) verify the same **SHA-256** checksum before extracting a release archive.
 
 ---
 
@@ -141,6 +141,7 @@ Updates download strictly from [GitHub Releases](https://github.com/helvinho/cle
 | `Ctrl+O` | Show or hide hidden folders (`.git`, `.config`, etc.) |
 | `Ctrl+L` | Toggle UI language between **English (EN)** and **Portuguese (PT-BR)** |
 | `Ctrl+U` | Clear the search box |
+| `Ctrl+Z` | Suspend Clear Path back to the shell; run `fg` to resume (macOS/Linux) |
 | `Esc` | Clear search (or exit without changing directory) |
 | `Ctrl+C` | Exit immediately |
 
@@ -150,10 +151,10 @@ On Windows, reaching a drive root (`C:\`) displays **⊞ Switch drive (C:, D:, .
 
 ## Fast Search & Privacy by Design
 
-- **Fast recursive search:** Uses a capped breadth-first scan (up to 4 levels deep from the current folder and 3 levels inside shortcuts, capped at 4,000 folders) with in-memory caching. Only folder names are read, and noisy directories (`node_modules`, `.git`, `Library`, `AppData`, caches, `.venv`) are skipped automatically.
+- **Fast recursive search:** Uses a capped breadth-first scan (up to 4 levels deep from the current folder and 3 levels inside shortcuts, capped at 4,000 folders). The index is cached in `index-cache.json` and reused while the scanned folders' modification times are unchanged, so new, renamed, or removed folders show up immediately. Only folder names are read, and noisy directories (`node_modules`, `.git`, caches, `.venv`, `Library`/`AppData` directly under your home, and Go `vendor` trees) are skipped automatically.
 - **100% offline by default:** Clear Path has **zero telemetry**, **zero analytics**, and **zero background network calls**. The only command that ever touches the network is an explicit `clearpath update`.
 - **Zero third-party Go dependencies:** Only the Go standard library is used, making the entire codebase easy to audit.
-- **Local storage only:** Preferences, favorites, and up to 30 recent folders are saved locally in:
+- **Local storage only:** Preferences, favorites, up to 30 recent folders, and the folder-name search cache (`index-cache.json`) are saved locally in:
   - **macOS:** `~/Library/Application Support/clearpath/state.json`
   - **Windows:** `%AppData%\clearpath\state.json`
   - **Linux:** `~/.config/clearpath/state.json`
