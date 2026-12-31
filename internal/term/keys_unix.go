@@ -206,6 +206,9 @@ func parseKeySequence(buf []byte, flush bool) (KeyEvent, int, bool) {
 		return KeyEvent{Type: KeyCtrlO}, 1, false
 	case 0x15:
 		return KeyEvent{Type: KeyCtrlU}, 1, false
+	case 0x1a:
+		// Raw mode has ISIG disabled, so Ctrl+Z arrives as a plain byte.
+		return KeyEvent{Type: KeySuspend}, 1, false
 	}
 
 	if b < 0x20 {

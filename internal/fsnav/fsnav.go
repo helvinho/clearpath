@@ -15,9 +15,9 @@ const maxPreviewScan = 500
 
 // DirEntry describes a selectable subdirectory.
 type DirEntry struct {
-	Name   string
-	Path   string
-	Hidden bool
+	Name   string `json:"name"`
+	Path   string `json:"path"`
+	Hidden bool   `json:"hidden"`
 }
 
 // PreviewItem describes a file or folder shown in the preview pane.

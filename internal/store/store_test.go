@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 )
@@ -90,5 +91,62 @@ func TestStoreCorruptFileRecovers(t *testing.T) {
 	}
 	if s.State.Language != "pt" || s.State.Favorites == nil || s.State.Recents == nil {
 		t.Fatalf("expected defaults after corrupt json: %+v", s.State)
+	}
+}
+
+func TestStoreConcurrentUpdatesDoNotLoseVisits(t *testing.T) {
+	dir := t.TempDir()
+	seed := New(dir)
+	if err := seed.Save(); err != nil {
+		t.Fatal(err)
+	}
+
+	const workers = 12
+	var wg sync.WaitGroup
+	errs := make(chan error, workers)
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			s := New(dir)
+			if err := s.Load(); err != nil {
+				errs <- err
+				return
+			}
+			path := fmt.Sprintf("/tmp/concurrent-%d", i)
+			if err := s.Update(func(fresh *Store) { fresh.RecordVisit(path) }); err != nil {
+				errs <- err
+				return
+			}
+			if err := s.Update(func(fresh *Store) { fresh.ToggleFavorite(path) }); err != nil {
+				errs <- err
+			}
+		}(i)
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		t.Fatalf("concurrent update failed: %v", err)
+	}
+
+	final := New(dir)
+	if err := final.Load(); err != nil {
+		t.Fatalf("reload failed: %v", err)
+	}
+	if len(final.State.Recents) != workers {
+		t.Fatalf("expected all %d visits to survive, got %d", workers, len(final.State.Recents))
+	}
+	if len(final.State.Favorites) != workers {
+		t.Fatalf("expected all %d favorites to survive, got %d", workers, len(final.State.Favorites))
+	}
+	seen := make(map[string]bool)
+	for _, rec := range final.State.Recents {
+		seen[rec.Path] = true
+	}
+	for i := 0; i < workers; i++ {
+		want := filepath.Clean(fmt.Sprintf("/tmp/concurrent-%d", i))
+		if !seen[want] {
+			t.Fatalf("visit for %s was lost: %+v", want, final.State.Recents)
+		}
 	}
 }

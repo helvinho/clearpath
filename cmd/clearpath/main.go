@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -14,7 +15,9 @@ import (
 	"github.com/helvinho/clearpath/internal/updater"
 )
 
-const version = "0.2.0"
+// version is the fallback used by local builds. Release builds override it
+// with -ldflags "-X main.version=<tag without the leading v>".
+var version = "0.2.0"
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
@@ -23,6 +26,12 @@ func main() {
 func run(args []string, stdout, stderr io.Writer) int {
 	st, _ := store.NewDefault()
 	if st != nil {
+		// First run: start in the user's system language when we can detect it.
+		if _, err := os.Stat(st.Path()); errors.Is(err, os.ErrNotExist) {
+			if lang := i18n.SystemLang(); lang != "" {
+				st.SetLanguage(lang)
+			}
+		}
 		_ = st.Load()
 	} else {
 		st = store.New(os.TempDir())
@@ -51,8 +60,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 			return cmdUpdate(args[1:], msg, stdout, stderr)
 		case "--record":
 			if len(args) >= 2 && strings.TrimSpace(args[1]) != "" {
-				st.RecordVisit(args[1])
-				_ = st.Save()
+				_ = st.Update(func(fresh *store.Store) { fresh.RecordVisit(args[1]) })
 			}
 			return 0
 		}
@@ -140,8 +148,7 @@ func cmdBrowse(args []string, st *store.Store, msg i18n.Messages, stdout, stderr
 	}
 
 	target := filepath.Clean(res.ResultPath)
-	st.RecordVisit(target)
-	_ = st.Save()
+	_ = st.Update(func(fresh *store.Store) { fresh.RecordVisit(target) })
 
 	if outFile != "" {
 		if err := os.WriteFile(outFile, []byte(target+"\n"), 0o600); err != nil {
@@ -274,8 +281,7 @@ func cmdConfig(args []string, st *store.Store, msg i18n.Messages, stdout, stderr
 			fmt.Fprintf(stderr, msg.CLIInvalidLang+"\n", args[1])
 			return 2
 		}
-		st.SetLanguage(val)
-		if err := st.Save(); err != nil {
+		if err := st.Update(func(fresh *store.Store) { fresh.SetLanguage(val) }); err != nil {
 			fmt.Fprintf(stderr, "%v\n", err)
 			return 1
 		}
@@ -293,8 +299,7 @@ func cmdConfig(args []string, st *store.Store, msg i18n.Messages, stdout, stderr
 			fmt.Fprintf(stderr, msg.CLIInvalidHidden+"\n", args[1])
 			return 2
 		}
-		st.SetShowHidden(enabled)
-		if err := st.Save(); err != nil {
+		if err := st.Update(func(fresh *store.Store) { fresh.SetShowHidden(enabled) }); err != nil {
 			fmt.Fprintf(stderr, "%v\n", err)
 			return 1
 		}
@@ -362,25 +367,17 @@ func printHelp(w io.Writer, msg i18n.Messages) {
 	fmt.Fprintln(w, msg.CLIDescription)
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, msg.CLIUsageHeader)
-	fmt.Fprintln(w, "  clearpath [opções] [busca]")
-	fmt.Fprintln(w, "  clearpath <comando>")
+	for _, line := range msg.CLIHelpUsage {
+		fmt.Fprintln(w, line)
+	}
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, msg.CLICommandsHeader)
-	fmt.Fprintln(w, "  setup [--shell zsh|bash|powershell|cmd]      Instala no comando cd")
-	fmt.Fprintln(w, "  uninstall [--shell zsh|bash|powershell|cmd]  Remove a integração do cd")
-	fmt.Fprintln(w, "  update [--check]                             Atualiza para a última release")
-	fmt.Fprintln(w, "  status                                       Mostra status e perfis")
-	fmt.Fprintln(w, "  init <zsh|bash|powershell|cmd>               Imprime o script de shell")
-	fmt.Fprintln(w, "  config lang <pt|en>                          Define o idioma padrão")
-	fmt.Fprintln(w, "  config hidden <on|off>                       Pastas ocultas por padrão")
+	for _, line := range msg.CLIHelpCommands {
+		fmt.Fprintln(w, line)
+	}
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, msg.CLIFlagsHeader)
-	fmt.Fprintln(w, "  --out-file <arquivo>   Grava a pasta escolhida no arquivo")
-	fmt.Fprintln(w, "  --print-path           Imprime a pasta escolhida no stdout")
-	fmt.Fprintln(w, "  --query <texto>        Abre já filtrando por este texto")
-	fmt.Fprintln(w, "  --start-dir <pasta>    Inicia nesta pasta")
-	fmt.Fprintln(w, "  --lang <pt|en>         Sobrescreve o idioma nesta execução")
-	fmt.Fprintln(w, "  --record <pasta>       Registra visita na lista de recentes")
-	fmt.Fprintln(w, "  -v, --version          Mostra a versão")
-	fmt.Fprintln(w, "  -h, --help             Mostra esta ajuda")
+	for _, line := range msg.CLIHelpFlags {
+		fmt.Fprintln(w, line)
+	}
 }

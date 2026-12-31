@@ -5,6 +5,7 @@ package term
 import (
 	"fmt"
 	"os"
+	"sync"
 	"syscall"
 	"unsafe"
 )
@@ -22,9 +23,12 @@ type linuxTerm struct {
 	closeIn  bool
 	closeOut bool
 	saved    syscall.Termios
+	raw      syscall.Termios
 	rawSet   bool
 	reader   *unixReader
-	closed   bool
+
+	mu     sync.Mutex
+	closed bool
 }
 
 // Open opens the interactive terminal (preferring /dev/tty so shell command substitution works cleanly).
@@ -48,15 +52,8 @@ func Open() (Terminal, error) {
 	}
 	t.saved = termios
 
-	raw := termios
-	raw.Iflag &^= syscall.IGNBRK | syscall.BRKINT | syscall.PARMRK | syscall.ISTRIP |
-		syscall.INLCR | syscall.IGNCR | syscall.ICRNL | syscall.IXON
-	raw.Oflag &^= syscall.OPOST
-	raw.Lflag &^= syscall.ECHO | syscall.ECHONL | syscall.ICANON | syscall.ISIG | syscall.IEXTEN
-	raw.Cflag &^= syscall.CSIZE | syscall.PARENB
-	raw.Cflag |= syscall.CS8
-	raw.Cc[syscall.VMIN] = 1
-	raw.Cc[syscall.VTIME] = 0
+	raw := makeRaw(termios)
+	t.raw = raw
 
 	if err := setTermios(t.in.Fd(), raw); err != nil {
 		if t.closeIn {
@@ -72,6 +69,20 @@ func Open() (Terminal, error) {
 		return nil, err
 	}
 	return t, nil
+}
+
+// makeRaw derives the raw-mode termios settings used while the TUI is active.
+func makeRaw(termios syscall.Termios) syscall.Termios {
+	raw := termios
+	raw.Iflag &^= syscall.IGNBRK | syscall.BRKINT | syscall.PARMRK | syscall.ISTRIP |
+		syscall.INLCR | syscall.IGNCR | syscall.ICRNL | syscall.IXON
+	raw.Oflag &^= syscall.OPOST
+	raw.Lflag &^= syscall.ECHO | syscall.ECHONL | syscall.ICANON | syscall.ISIG | syscall.IEXTEN
+	raw.Cflag &^= syscall.CSIZE | syscall.PARENB
+	raw.Cflag |= syscall.CS8
+	raw.Cc[syscall.VMIN] = 1
+	raw.Cc[syscall.VTIME] = 0
+	return raw
 }
 
 func getTermios(fd uintptr) (syscall.Termios, error) {
@@ -129,6 +140,8 @@ func (t *linuxTerm) WriteString(s string) error {
 }
 
 func (t *linuxTerm) Close() error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
 	if t.closed {
 		return nil
 	}
@@ -148,4 +161,33 @@ func (t *linuxTerm) Close() error {
 		_ = t.in.Close()
 	}
 	return nil
+}
+
+// Suspend gives the terminal back to the shell, stops the process with
+// SIGTSTP, and re-enters raw mode + the alternate screen after `fg`/SIGCONT.
+func (t *linuxTerm) Suspend() error {
+	t.mu.Lock()
+	if t.closed {
+		t.mu.Unlock()
+		return nil
+	}
+	if t.rawSet {
+		_ = setTermios(t.in.Fd(), t.saved)
+		t.rawSet = false
+	}
+	_, _ = t.out.WriteString(exitAltScreen)
+	t.mu.Unlock()
+
+	_ = syscall.Kill(os.Getpid(), syscall.SIGTSTP)
+
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.closed {
+		return nil
+	}
+	if err := setTermios(t.in.Fd(), t.raw); err != nil {
+		return err
+	}
+	t.rawSet = true
+	return t.WriteString(enterAltScreen)
 }
