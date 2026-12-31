@@ -8,6 +8,8 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+	"sync"
+	"syscall"
 )
 
 type darwinTerm struct {
@@ -17,7 +19,9 @@ type darwinTerm struct {
 	saved   string
 	rawSet  bool
 	reader  *unixReader
-	closed  bool
+
+	mu     sync.Mutex
+	closed bool
 }
 
 // Open opens the interactive macOS terminal using /bin/stty (safe across Apple Silicon and Intel).
@@ -98,6 +102,8 @@ func (t *darwinTerm) WriteString(s string) error {
 }
 
 func (t *darwinTerm) Close() error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
 	if t.closed {
 		return nil
 	}
@@ -114,4 +120,33 @@ func (t *darwinTerm) Close() error {
 		_ = t.in.Close()
 	}
 	return nil
+}
+
+// Suspend gives the terminal back to the shell, stops the process with
+// SIGTSTP, and re-enters raw mode + the alternate screen after `fg`/SIGCONT.
+func (t *darwinTerm) Suspend() error {
+	t.mu.Lock()
+	if t.closed {
+		t.mu.Unlock()
+		return nil
+	}
+	if t.rawSet && t.saved != "" {
+		_, _ = runStty(t.in, t.saved)
+		t.rawSet = false
+	}
+	_, _ = t.out.WriteString(exitAltScreen)
+	t.mu.Unlock()
+
+	_ = syscall.Kill(os.Getpid(), syscall.SIGTSTP)
+
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.closed {
+		return nil
+	}
+	if _, err := runStty(t.in, "raw", "-echo", "-isig", "min", "1", "time", "0"); err != nil {
+		return err
+	}
+	t.rawSet = true
+	return t.WriteString(enterAltScreen)
 }

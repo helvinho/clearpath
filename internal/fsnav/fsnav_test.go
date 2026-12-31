@@ -3,6 +3,7 @@ package fsnav
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -76,12 +77,17 @@ func TestSystemShortcutsAndBreadcrumb(t *testing.T) {
 }
 
 func TestParentDir(t *testing.T) {
-	parent, has := ParentDir("/a/b/c")
-	if !has || parent != "/a/b" {
-		t.Fatalf("ParentDir(/a/b/c) = (%q, %v), want (/a/b, true)", parent, has)
+	dir := filepath.Join("a", "b", "c")
+	want := filepath.Join("a", "b")
+	parent, has := ParentDir(dir)
+	if !has || parent != want {
+		t.Fatalf("ParentDir(%s) = (%q, %v), want (%s, true)", dir, parent, has, want)
 	}
-	_, hasRoot := ParentDir("/")
-	if hasRoot {
-		t.Fatalf("ParentDir(/) should have no parent")
+	root := "/"
+	if runtime.GOOS == "windows" {
+		root = `C:\`
+	}
+	if _, hasRoot := ParentDir(root); hasRoot {
+		t.Fatalf("ParentDir(%s) should have no parent", root)
 	}
 }

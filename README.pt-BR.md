@@ -31,7 +31,7 @@ E o **Clear Path** abre direto dentro do seu `cd` com:
 - **Busca recursiva instantânea em subpastas** (encontra pastas dentro de `Documentos`, `Área de Trabalho`, `Downloads`, `Projetos`, etc., mesmo se você estiver em outro diretório)
 - **Busca fuzzy sem acentos** (`musica` encontra `Músicas`, `area` encontra `Área de Trabalho`)
 - **Atalhos, favoritos (`★`) e recentes** integrados
-- **Interface bilíngue** (`PT-BR` e `EN`, alterne quando quiser com `Ctrl+L`)
+- **Interface bilíngue** (`PT-BR` e `EN`; segue o idioma do sistema na primeira execução e alterna quando quiser com `Ctrl+L`)
 
 ```text
 ▸ Clear Path · Navegação simples de pastas                               [PT]
@@ -86,7 +86,7 @@ Reinicie o terminal (ou execute `. $PROFILE`) e digite apenas `cd`.
 
 ### Compilando direto do código-fonte
 
-O Clear Path é escrito em **Go 1.24 puro, sem dependências externas** (binário único de ~2.3 MB):
+O Clear Path é escrito em **Go 1.24 puro, sem dependências externas** (um único binário autocontido):
 
 ```bash
 git clone https://github.com/helvinho/clearpath.git
@@ -123,7 +123,7 @@ Ou apenas verifique se existe versão nova sem baixar nada:
 clearpath update --check
 ```
 
-As atualizações vêm exclusivamente de [GitHub Releases](https://github.com/helvinho/clearpath/releases), validam o hash **SHA-256** no `checksums.txt` e trocam o binário com segurança sem mexer nos seus favoritos, recentes ou preferências.
+As atualizações vêm exclusivamente de [GitHub Releases](https://github.com/helvinho/clearpath/releases), validam o hash **SHA-256** no `checksums.txt` e trocam o binário com segurança sem mexer nos seus favoritos, recentes ou preferências. Os scripts de instalação (`install.sh` e `install.ps1`) também validam o mesmo hash **SHA-256** antes de extrair qualquer arquivo da release.
 
 ---
 
@@ -141,6 +141,7 @@ As atualizações vêm exclusivamente de [GitHub Releases](https://github.com/he
 | `Ctrl+O` | Mostrar ou esconder pastas ocultas (`.git`, `.config`, etc.) |
 | `Ctrl+L` | Alternar idioma entre **Português (PT-BR)** e **Inglês (EN)** |
 | `Ctrl+U` | Limpar o campo de busca |
+| `Ctrl+Z` | Suspender o Clear Path e voltar ao shell; rode `fg` para retomar (macOS/Linux) |
 | `Esc` | Limpar a busca (ou sair sem mudar de pasta) |
 | `Ctrl+C` | Sair imediatamente |
 
@@ -150,10 +151,10 @@ No Windows, ao chegar na raiz de um disco (`C:\`), aparece a opção **⊞ Troca
 
 ## Busca rápida e privacidade por padrão
 
-- **Busca recursiva veloz:** usa busca em largura (BFS) com limite seguro (até 4 níveis na pasta atual e 3 níveis nos atalhos, teto de 4.000 pastas) e cache em memória. Lê apenas nomes de pastas e pula automaticamente diretórios pesados (`node_modules`, `.git`, `Library`, `AppData`, caches, `.venv`).
+- **Busca recursiva veloz:** usa busca em largura (BFS) com limite seguro (até 4 níveis na pasta atual e 3 níveis nos atalhos, teto de 4.000 pastas). O índice fica em cache no arquivo `index-cache.json` e é reaproveitado enquanto a data de modificação das pastas verificadas não mudar — pastas novas, renomeadas ou removidas aparecem na hora. Lê apenas nomes de pastas e pula automaticamente diretórios pesados (`node_modules`, `.git`, caches, `.venv`, `Library`/`AppData` diretamente na sua pasta pessoal e árvores `vendor` do Go).
 - **100% offline por padrão:** **zero telemetria**, **zero analytics** e **zero chamadas de rede em segundo plano**. O único comando que acessa a internet é o `clearpath update`, e só quando você executa.
 - **Zero dependências externas em Go:** usa somente a biblioteca padrão oficial do Go, facilitando auditoria completa do código.
-- **Armazenamento 100% local:** idioma, preferência de ocultas, favoritos e até 30 pastas recentes ficam em:
+- **Armazenamento 100% local:** idioma, preferência de ocultas, favoritos, até 30 pastas recentes e o cache de nomes de pastas (`index-cache.json`) ficam em:
   - **macOS:** `~/Library/Application Support/clearpath/state.json`
   - **Windows:** `%AppData%\clearpath\state.json`
   - **Linux:** `~/.config/clearpath/state.json`

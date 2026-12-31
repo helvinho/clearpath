@@ -97,6 +97,7 @@ type Model struct {
 	deepIndexed     bool
 	deepIndexCwd    string
 	deepIndexHidden bool
+	indexCachePath  string
 	saveErr         error
 }
 
@@ -152,17 +153,18 @@ func NewModel(opts Options) *Model {
 	}
 
 	m := &Model{
-		Store:        st,
-		Msg:          i18n.Get(lang),
-		HomeDir:      home,
-		NoColor:      opts.NoColor,
-		Width:        width,
-		Height:       height,
-		Cwd:          startDir,
-		Tab:          TabBrowse,
-		Query:        strings.TrimSpace(opts.InitialQuery),
-		Drives:       drives,
-		previewCache: make(map[string]fsnav.DirPreview),
+		Store:          st,
+		Msg:            i18n.Get(lang),
+		HomeDir:        home,
+		NoColor:        opts.NoColor,
+		Width:          width,
+		Height:         height,
+		Cwd:            startDir,
+		Tab:            TabBrowse,
+		Query:          strings.TrimSpace(opts.InitialQuery),
+		Drives:         drives,
+		previewCache:   make(map[string]fsnav.DirPreview),
+		indexCachePath: filepath.Join(st.Dir(), "index-cache.json"),
 	}
 	m.refreshShortcuts()
 	m.loadDir(startDir, "")
@@ -362,7 +364,7 @@ func (m *Model) ensureDeepIndex() {
 		}
 		roots = append(roots, fsnav.IndexRoot{Path: sc.Path, MaxDepth: 3})
 	}
-	m.deepIndex = fsnav.IndexSubdirs(roots, m.Store.State.ShowHidden, fsnav.DefaultMaxIndexDirs)
+	m.deepIndex = fsnav.IndexSubdirsCached(m.indexCachePath, roots, m.HomeDir, m.Store.State.ShowHidden, fsnav.DefaultMaxIndexDirs)
 	m.deepIndexed = true
 	m.deepIndexCwd = m.Cwd
 	m.deepIndexHidden = m.Store.State.ShowHidden
@@ -758,8 +760,8 @@ func (m *Model) toggleFavorite() {
 		return
 	}
 	target := item.Path
-	added := m.Store.ToggleFavorite(target)
-	m.saveErr = m.Store.Save()
+	var added bool
+	m.saveErr = m.Store.Update(func(fresh *store.Store) { added = fresh.ToggleFavorite(target) })
 	if added {
 		m.Toast = fmt.Sprintf(m.Msg.ToastFavAdded, fsnav.BaseName(target))
 	} else {
@@ -770,8 +772,7 @@ func (m *Model) toggleFavorite() {
 
 func (m *Model) toggleHidden() {
 	next := !m.Store.State.ShowHidden
-	m.Store.SetShowHidden(next)
-	m.saveErr = m.Store.Save()
+	m.saveErr = m.Store.Update(func(fresh *store.Store) { fresh.SetShowHidden(next) })
 	m.previewCache = make(map[string]fsnav.DirPreview)
 	if next {
 		m.Toast = m.Msg.ToastHiddenOn
@@ -784,8 +785,7 @@ func (m *Model) toggleHidden() {
 func (m *Model) toggleLanguage() {
 	next := i18n.NextLang(m.Msg.LangCode)
 	m.Msg = i18n.Get(next)
-	m.Store.SetLanguage(next)
-	m.saveErr = m.Store.Save()
+	m.saveErr = m.Store.Update(func(fresh *store.Store) { fresh.SetLanguage(next) })
 	m.refreshShortcuts()
 	m.Toast = m.Msg.ToastLangChanged
 	m.rebuildItems()

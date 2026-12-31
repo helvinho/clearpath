@@ -12,22 +12,29 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
-          go-version: "1.24"
+          go-version-file: go.mod
+
+      - name: Run tests
+        run: go test ./...
 
       - name: Build archives and checksums
         run: |
           set -euo pipefail
           mkdir -p dist
 
+          # The tag is the single source of truth for the version baked into the binary.
+          VERSION="${GITHUB_REF_NAME#v}"
+          LDFLAGS="-s -w -X main.version=${VERSION}"
+
           build_unix() {
             local os="$1" arch="$2"
             local stage="dist/stage_${os}_${arch}"
             mkdir -p "$stage"
-            GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags="-s -w" -o "$stage/clearpath" ./cmd/clearpath
+            GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags="$LDFLAGS" -o "$stage/clearpath" ./cmd/clearpath
             cp README.md LICENSE "$stage/"
             tar -czf "dist/clearpath_${os}_${arch}.tar.gz" -C "$stage" clearpath README.md LICENSE
             rm -rf "$stage"
@@ -37,7 +44,7 @@ jobs:
             local arch="$1"
             local stage="dist/stage_windows_${arch}"
             mkdir -p "$stage"
-            GOOS=windows GOARCH="$arch" go build -trimpath -ldflags="-s -w" -o "$stage/clearpath.exe" ./cmd/clearpath
+            GOOS=windows GOARCH="$arch" go build -trimpath -ldflags="$LDFLAGS" -o "$stage/clearpath.exe" ./cmd/clearpath
             cp README.md LICENSE "$stage/"
             (cd "$stage" && zip -q "../clearpath_windows_${arch}.zip" clearpath.exe README.md LICENSE)
             rm -rf "$stage"
@@ -46,13 +53,14 @@ jobs:
           build_unix darwin arm64
           build_unix darwin amd64
           build_unix linux amd64
+          build_unix linux arm64
           build_windows amd64
           build_windows arm64
 
           (cd dist && sha256sum clearpath_*.tar.gz clearpath_*.zip > checksums.txt)
 
       - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           files: |
             dist/*.tar.gz

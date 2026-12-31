@@ -129,6 +129,11 @@ type Messages struct {
 	CLIUpdateAvailable   string
 	CLIUpdateSuccess     string
 	CLIUpdateFailed      string
+
+	// Localized CLI help body
+	CLIHelpUsage    []string
+	CLIHelpCommands []string
+	CLIHelpFlags    []string
 }
 
 var ptMessages = Messages{
@@ -242,6 +247,30 @@ var ptMessages = Messages{
 	CLIUpdateAvailable:   "Nova versão disponível: %s (você está na %s). Rode 'clearpath update' para atualizar.",
 	CLIUpdateSuccess:     "Clear Path atualizado com sucesso: %s → %s (SHA-256 verificado).",
 	CLIUpdateFailed:      "Não foi possível atualizar: %v",
+
+	CLIHelpUsage: []string{
+		"  clearpath [opções] [busca]",
+		"  clearpath <comando>",
+	},
+	CLIHelpCommands: []string{
+		"  setup [--shell zsh|bash|powershell|cmd]      Instala no comando cd",
+		"  uninstall [--shell zsh|bash|powershell|cmd]  Remove a integração do cd",
+		"  update [--check]                             Atualiza para a última release",
+		"  status                                       Mostra status e perfis",
+		"  init <zsh|bash|powershell|cmd>               Imprime o script de shell",
+		"  config lang <pt|en>                          Define o idioma padrão",
+		"  config hidden <on|off>                       Pastas ocultas por padrão",
+	},
+	CLIHelpFlags: []string{
+		"  --out-file <arquivo>   Grava a pasta escolhida no arquivo",
+		"  --print-path           Imprime a pasta escolhida no stdout",
+		"  --query <texto>        Abre já filtrando por este texto",
+		"  --start-dir <pasta>    Inicia nesta pasta",
+		"  --lang <pt|en>         Sobrescreve o idioma nesta execução",
+		"  --record <pasta>       Registra visita na lista de recentes",
+		"  -v, --version          Mostra a versão",
+		"  -h, --help             Mostra esta ajuda",
+	},
 }
 
 var enMessages = Messages{
@@ -355,6 +384,30 @@ var enMessages = Messages{
 	CLIUpdateAvailable:   "New version available: %s (current: %s). Run 'clearpath update' to install.",
 	CLIUpdateSuccess:     "Clear Path updated successfully: %s → %s (SHA-256 verified).",
 	CLIUpdateFailed:      "Update failed: %v",
+
+	CLIHelpUsage: []string{
+		"  clearpath [options] [search]",
+		"  clearpath <command>",
+	},
+	CLIHelpCommands: []string{
+		"  setup [--shell zsh|bash|powershell|cmd]      Embeds Clear Path into cd",
+		"  uninstall [--shell zsh|bash|powershell|cmd]  Removes the cd integration",
+		"  update [--check]                             Updates to the latest release",
+		"  status                                       Shows status and shell profiles",
+		"  init <zsh|bash|powershell|cmd>               Prints the shell integration script",
+		"  config lang <pt|en>                          Sets the default UI language",
+		"  config hidden <on|off>                       Shows hidden folders by default",
+	},
+	CLIHelpFlags: []string{
+		"  --out-file <file>      Writes the selected folder to a file",
+		"  --print-path           Prints the selected folder to stdout",
+		"  --query <text>         Opens pre-filtered by this text",
+		"  --start-dir <folder>   Starts in this folder",
+		"  --lang <pt|en>         Overrides the language for this run",
+		"  --record <folder>      Records a visit in the recents list",
+		"  -v, --version          Shows the version",
+		"  -h, --help             Shows this help",
+	},
 }
 
 // NormalizeLang normalizes user or env language tags to "pt" or "en".

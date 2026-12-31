@@ -84,6 +84,49 @@ func (s *Store) Path() string {
 	return s.path
 }
 
+// Dir returns the directory that holds state.json (and auxiliary caches).
+func (s *Store) Dir() string {
+	return filepath.Dir(s.path)
+}
+
+// Update reloads the persisted state under an exclusive file lock, applies
+// mutate to that fresh copy, saves it atomically, and publishes the result to s.
+// Read-modify-write cycles that go through Update are serialized across
+// processes, so concurrent shell hooks (for example two terminals running
+// `cd` at the same time) cannot overwrite each other's recents or favorites.
+func (s *Store) Update(mutate func(*Store)) error {
+	dir := filepath.Dir(s.path)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	lk, err := acquireLock(s.path + ".lock")
+	if err != nil {
+		return err
+	}
+	defer lk.release()
+
+	fresh := New(dir)
+	fresh.State = cloneState(s.State)
+	if s.Now != nil {
+		fresh.Now = s.Now
+	}
+	// A missing or corrupt file keeps the in-memory defaults instead of failing.
+	_ = fresh.Load()
+	mutate(fresh)
+	if err := fresh.Save(); err != nil {
+		return err
+	}
+	s.State = fresh.State
+	return nil
+}
+
+func cloneState(st State) State {
+	out := st
+	out.Favorites = append([]string{}, st.Favorites...)
+	out.Recents = append([]RecentEntry{}, st.Recents...)
+	return out
+}
+
 // Load reads state.json from disk, initializing defaults when absent or corrupt.
 func (s *Store) Load() error {
 	data, err := os.ReadFile(s.path)

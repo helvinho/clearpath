@@ -25,6 +25,7 @@ const (
 	KeyCtrlO
 	KeyCtrlL
 	KeyCtrlU
+	KeySuspend
 	KeyResize
 	KeyEOF
 )

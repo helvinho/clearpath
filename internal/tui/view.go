@@ -403,6 +403,8 @@ func Run(opts Options) (result *Model, err error) {
 		}
 		_ = t.Close()
 	}()
+	stopSignals := watchSignals(t)
+	defer stopSignals()
 
 	w, h := t.Size()
 	if opts.Width <= 0 {
@@ -424,6 +426,14 @@ func Run(opts Options) (result *Model, err error) {
 		ev, err := t.ReadEvent()
 		if err != nil {
 			return m, err
+		}
+		if ev.Type == term.KeySuspend {
+			if s, ok := t.(interface{ Suspend() error }); ok {
+				if serr := s.Suspend(); serr != nil {
+					return m, serr
+				}
+				continue
+			}
 		}
 		m.Update(ev)
 		if m.Done {
