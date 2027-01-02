@@ -27,27 +27,26 @@ cd
 
 E o **Clear Path** abre direto dentro do seu `cd` com:
 
-- **Navegação pelas setinhas** e **prévia lateral** do conteúdo de cada pasta
+- **Árvore de pastas** que você abre e fecha com as setinhas, sem sair de onde está
 - **Busca recursiva instantânea em subpastas** (encontra pastas dentro de `Documentos`, `Área de Trabalho`, `Downloads`, `Projetos`, etc., mesmo se você estiver em outro diretório)
 - **Busca fuzzy sem acentos** (`musica` encontra `Músicas`, `area` encontra `Área de Trabalho`)
 - **Atalhos, favoritos (`★`) e recentes** integrados
 - **Interface bilíngue** (`PT-BR` e `EN`; segue o idioma do sistema na primeira execução e alterna quando quiser com `Ctrl+L`)
 
 ```text
-▸ Clear Path · Navegação simples de pastas                               [PT]
-~ › Projetos
-Buscar: █ digite o nome de qualquer pasta...
- Pastas aqui (5) · Atalhos e Favoritos (6) · Recentes (3)
-─────────────────────────────────────────────────────────────────────────────
-  ✓ Entrar nesta pasta (Projetos)      │ Prévia da pasta
-▸ ● clearpath                          │ ~ › Projetos › clearpath
-  ● meus-sites                         │ 4 pasta(s) · 3 arquivo(s)
-  ★ estudos                            │ ● cmd
-  ● documentos-trabalho                │ ● internal
-  ↩ .. (Voltar uma pasta)              │ ● scripts
-                                       │ · go.mod
-─────────────────────────────────────────────────────────────────────────────
-↑↓ mover · → abrir · ← voltar · Enter entrar · Tab abas · Ctrl+F favoritar · Esc sair
+~/Projetos/clearpath/internal                   digite para buscar
+
+Projetos
+├─ ▾ clearpath
+│  ├─ ▸ cmd
+│  ├─ ▾ internal
+│  │  ├─ search
+│  │  └─ tui
+│  └─ scripts
+├─ estudos ★
+└─ ▸ meus-sites
+
+Enter entrar   → abrir   ← voltar   Tab favoritos   ? mais teclas
 ```
 
 ---
@@ -134,27 +133,29 @@ As atualizações vêm exclusivamente de [GitHub Releases](https://github.com/he
 | `↑` / `↓` | Mover pela lista (`PageUp` / `PageDown` / `Home` / `End` também funcionam) |
 | Digitar | Busca instantânea em subpastas, atalhos, favoritos e recentes |
 | `Enter` | **Entrar imediatamente** na pasta selecionada e voltar ao terminal nela |
-| `→` | Espiar / abrir dentro da pasta sem sair do navegador |
-| `←` (ou `Backspace` com busca vazia) | Voltar para a pasta anterior |
-| `Tab` / `Shift+Tab` | Trocar entre **Pastas aqui**, **Atalhos e Favoritos** e **Recentes** |
+| `→` | Abrir a pasta na árvore, sem sair do navegador |
+| `←` (ou `Backspace` com busca vazia) | Fechar a pasta, ou subir um nível |
+| `Tab` | Alternar entre a **árvore de pastas** e **Favoritos, Recentes e Atalhos** |
 | `Ctrl+F` | Favoritar ou desfavoritar (`★`) a pasta selecionada |
+| `Ctrl+T` | Mostrar ou esconder os arquivos na árvore |
 | `Ctrl+O` | Mostrar ou esconder pastas ocultas (`.git`, `.config`, etc.) |
 | `Ctrl+L` | Alternar idioma entre **Português (PT-BR)** e **Inglês (EN)** |
 | `Ctrl+U` | Limpar o campo de busca |
+| `?` | Mostrar todas as teclas |
 | `Ctrl+Z` | Suspender o Clear Path e voltar ao shell; rode `fg` para retomar (macOS/Linux) |
 | `Esc` | Limpar a busca (ou sair sem mudar de pasta) |
 | `Ctrl+C` | Sair imediatamente |
 
-No Windows, ao chegar na raiz de um disco (`C:\`), aparece a opção **⊞ Trocar disco (C:, D:, ...)** para mudar facilmente entre unidades.
+No Windows, aperte `←` na raiz de um disco (`C:\`) para ver os discos disponíveis.
 
 ---
 
 ## Busca rápida e privacidade por padrão
 
-- **Busca recursiva veloz:** usa busca em largura (BFS) com limite seguro (até 4 níveis na pasta atual e 3 níveis nos atalhos, teto de 4.000 pastas). O índice fica em cache no arquivo `index-cache.json` e é reaproveitado enquanto a data de modificação das pastas verificadas não mudar — pastas novas, renomeadas ou removidas aparecem na hora. Lê apenas nomes de pastas e pula automaticamente diretórios pesados (`node_modules`, `.git`, caches, `.venv`, `Library`/`AppData` diretamente na sua pasta pessoal e árvores `vendor` do Go).
+- **Busca recursiva veloz:** usa busca em largura (BFS) com limite seguro (até 4 níveis na pasta atual e 3 níveis nos atalhos, teto de 4.000 pastas). O índice fica em cache no arquivo `index-cache.json` e é reaproveitado enquanto a data de modificação das pastas verificadas não mudar — pastas novas, renomeadas ou removidas aparecem na hora. A busca lê apenas nomes de pastas (`Ctrl+T` também lista nomes de arquivos; o conteúdo deles nunca é lido) e pula automaticamente diretórios pesados (`node_modules`, `.git`, caches, `.venv`, `Library`/`AppData` diretamente na sua pasta pessoal e árvores `vendor` do Go).
 - **100% offline por padrão:** **zero telemetria**, **zero analytics** e **zero chamadas de rede em segundo plano**. O único comando que acessa a internet é o `clearpath update`, e só quando você executa.
 - **Zero dependências externas em Go:** usa somente a biblioteca padrão oficial do Go, facilitando auditoria completa do código.
-- **Armazenamento 100% local:** idioma, preferência de ocultas, favoritos, até 30 pastas recentes e o cache de nomes de pastas (`index-cache.json`) ficam em:
+- **Armazenamento 100% local:** idioma, preferências de ocultas e de arquivos, favoritos, até 30 pastas recentes e o cache de nomes de pastas (`index-cache.json`) ficam em:
   - **macOS:** `~/Library/Application Support/clearpath/state.json`
   - **Windows:** `%AppData%\clearpath\state.json`
   - **Linux:** `~/.config/clearpath/state.json`

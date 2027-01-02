@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-func TestListDirsAndPreview(t *testing.T) {
+func TestListDirsAndFiles(t *testing.T) {
 	root := t.TempDir()
 	for _, d := range []string{"Beta", "alpha", ".hidden", "Músicas"} {
 		if err := os.Mkdir(filepath.Join(root, d), 0o755); err != nil {
@@ -42,15 +42,44 @@ func TestListDirsAndPreview(t *testing.T) {
 		t.Fatalf("expected 5 dirs including .hidden, got %d", len(allDirs))
 	}
 
-	prev := PreviewDir(root, false, 3)
-	if prev.Err != nil {
-		t.Fatalf("PreviewDir error: %v", prev.Err)
+	if err := os.WriteFile(filepath.Join(root, "Agenda.txt"), nil, 0o644); err != nil {
+		t.Fatal(err)
 	}
-	if prev.DirCount != 4 || prev.FileCount != 1 {
-		t.Fatalf("expected 4 dirs and 1 file, got %d/%d", prev.DirCount, prev.FileCount)
+	files, total, err := ListFiles(root, false, 1)
+	if err != nil || total != 2 || len(files) != 1 || files[0] != "Agenda.txt" {
+		t.Fatalf("ListFiles = %v, %d, %v", files, total, err)
 	}
-	if len(prev.Items) != 3 {
-		t.Fatalf("expected preview capped at 3 items, got %d", len(prev.Items))
+}
+
+func TestMayHaveSubdirs(t *testing.T) {
+	root := t.TempDir()
+	if MayHaveSubdirs(root, "", false) {
+		t.Fatal("empty folder should not look expandable")
+	}
+	if err := os.Mkdir(filepath.Join(root, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if runtime.GOOS != "windows" {
+		if MayHaveSubdirs(root, "", false) {
+			t.Fatal("hidden subfolders should not count while they are hidden")
+		}
+	}
+	if !MayHaveSubdirs(root, "", true) {
+		t.Fatal("hidden subfolders should count when shown")
+	}
+}
+
+func TestDisplayPath(t *testing.T) {
+	home := filepath.Join(t.TempDir(), "ana")
+	cases := map[string]string{
+		home:                        "~",
+		filepath.Join(home, "Docs"): filepath.Join("~", "Docs"),
+		home + "-old":               home + "-old",
+	}
+	for in, want := range cases {
+		if got := DisplayPath(in, home); got != want {
+			t.Errorf("DisplayPath(%q) = %q, want %q", in, got, want)
+		}
 	}
 }
 

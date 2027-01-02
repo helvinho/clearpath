@@ -28,11 +28,11 @@ func TestNormalizeLang(t *testing.T) {
 
 func TestGetAndNextLang(t *testing.T) {
 	pt := Get("pt")
-	if pt.LangCode != LangPT || pt.TabBrowse == "" || pt.EnterCurrentDir == "" {
+	if pt.LangCode != LangPT || pt.SearchHint == "" || len(pt.HelpKeys) == 0 {
 		t.Fatalf("unexpected PT messages: %+v", pt)
 	}
 	en := Get("en")
-	if en.LangCode != LangEN || en.TabBrowse == "" || en.EnterCurrentDir == "" {
+	if en.LangCode != LangEN || en.SearchHint == "" || len(en.HelpKeys) != len(pt.HelpKeys) {
 		t.Fatalf("unexpected EN messages: %+v", en)
 	}
 	if NextLang(LangPT) != LangEN {

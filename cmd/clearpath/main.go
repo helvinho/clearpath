@@ -17,7 +17,7 @@ import (
 
 // version is the fallback used by local builds. Release builds override it
 // with -ldflags "-X main.version=<tag without the leading v>".
-var version = "0.2.0"
+var version = "0.3.0"
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))

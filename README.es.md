@@ -27,27 +27,26 @@ cd
 
 Y **Clear Path** se abre directamente dentro de tu `cd` con:
 
-- **Navegación con flechas** y **vista previa lateral** del contenido de cada carpeta
+- **Árbol de carpetas** que abres y cierras con las flechas, sin salir de donde estás
 - **Búsqueda recursiva instantánea en subcarpetas** (encuentra carpetas dentro de `Documentos`, `Escritorio`, `Descargas`, `Proyectos`, etc., incluso desde otro directorio)
 - **Búsqueda difusa sin acentos** (`musica` encuentra `Músicas`, `area` encuentra `Área de Trabalho`)
 - **Atajos, favoritos (`★`) y recientes** integrados
 - **Interfaz bilingüe** (`PT-BR` y `EN`; sigue el idioma del sistema en la primera ejecución y cambia cuando quieras con `Ctrl+L`)
 
 ```text
-▸ Clear Path · Easy folder navigation                                    [EN]
-~ › Projects
-Search: █ type any folder name...
- Folders here (5) · Shortcuts & Favorites (6) · Recents (3)
-─────────────────────────────────────────────────────────────────────────────
-  ✓ Enter this folder (Projects)       │ Folder preview
-▸ ● clearpath                          │ ~ › Projects › clearpath
-  ● websites                           │ 4 folder(s) · 3 file(s)
-  ★ studies                            │ ● cmd
-  ● work-docs                          │ ● internal
-  ↩ .. (Go up one folder)              │ ● scripts
-                                       │ · go.mod
-─────────────────────────────────────────────────────────────────────────────
-↑↓ move · → open · ← back · Enter enter · Tab tabs · Ctrl+F favorite · Esc quit
+~/Projects/clearpath/internal                       type to search
+
+Projects
+├─ ▾ clearpath
+│  ├─ ▸ cmd
+│  ├─ ▾ internal
+│  │  ├─ search
+│  │  └─ tui
+│  └─ scripts
+├─ studies ★
+└─ ▸ websites
+
+Enter enter   → open   ← back   Tab favorites   ? more keys
 ```
 
 ---
@@ -134,27 +133,29 @@ Las actualizaciones se descargan únicamente desde [GitHub Releases](https://git
 | `↑` / `↓` | Mover la selección (`PageUp` / `PageDown` / `Home` / `End` también funcionan) |
 | Escribir texto | Búsqueda instantánea en subcarpetas, atajos, favoritos y recientes |
 | `Enter` | **Entrar directamente** a la carpeta seleccionada y volver a la terminal en ella |
-| `→` | Explorar dentro de una carpeta sin salir del navegador |
-| `←` (o `Backspace` con búsqueda vacía) | Subir a la carpeta anterior |
-| `Tab` / `Shift+Tab` | Cambiar entre **Carpetas aquí**, **Atajos y Favoritos** y **Recientes** |
+| `→` | Abrir la carpeta en el árbol, sin salir del navegador |
+| `←` (o `Backspace` con búsqueda vacía) | Cerrar la carpeta, o subir un nivel |
+| `Tab` | Cambiar entre el **árbol de carpetas** y **Favoritos, Recientes y Atajos** |
 | `Ctrl+F` | Agregar o quitar carpeta de **Favoritos** (`★`) |
+| `Ctrl+T` | Mostrar u ocultar los archivos en el árbol |
 | `Ctrl+O` | Mostrar u ocultar carpetas ocultas (`.git`, `.config`, etc.) |
 | `Ctrl+L` | Cambiar el idioma de la interfaz entre **Inglés (EN)** y **Portugués (PT-BR)** |
 | `Ctrl+U` | Limpiar el campo de búsqueda |
+| `?` | Mostrar todas las teclas |
 | `Ctrl+Z` | Suspender Clear Path y volver a la shell; ejecuta `fg` para reanudar (macOS/Linux) |
 | `Esc` | Limpiar la búsqueda (o salir sin cambiar de carpeta) |
 | `Ctrl+C` | Salir inmediatamente |
 
-En Windows, al llegar a la raíz de un disco (`C:\`), aparece **⊞ Cambiar disco (C:, D:, ...)** para moverte entre unidades fácilmente.
+En Windows, pulsa `←` en la raíz de un disco (`C:\`) para ver los discos disponibles.
 
 ---
 
 ## Búsqueda rápida y privacidad por diseño
 
-- **Búsqueda recursiva veloz:** utiliza un recorrido en anchura (BFS) limitado (hasta 4 niveles desde la carpeta actual y 3 niveles en atajos, máximo 4.000 carpetas). El índice se guarda en caché en `index-cache.json` y se reutiliza mientras la fecha de modificación de las carpetas escaneadas no cambie, así las carpetas nuevas, renombradas o eliminadas aparecen al instante. Solo lee nombres de carpetas y omite directorios pesados (`node_modules`, `.git`, cachés, `.venv`, `Library`/`AppData` directamente bajo tu carpeta personal y árboles `vendor` de Go).
+- **Búsqueda recursiva veloz:** utiliza un recorrido en anchura (BFS) limitado (hasta 4 niveles desde la carpeta actual y 3 niveles en atajos, máximo 4.000 carpetas). El índice se guarda en caché en `index-cache.json` y se reutiliza mientras la fecha de modificación de las carpetas escaneadas no cambie, así las carpetas nuevas, renombradas o eliminadas aparecen al instante. La búsqueda solo lee nombres de carpetas (`Ctrl+T` también muestra nombres de archivos; nunca se lee su contenido) y omite directorios pesados (`node_modules`, `.git`, cachés, `.venv`, `Library`/`AppData` directamente bajo tu carpeta personal y árboles `vendor` de Go).
 - **100% sin conexión por defecto:** **cero telemetría**, **cero analíticas** y **cero llamadas de red en segundo plano**. El único comando que usa la red es `clearpath update`, y solo cuando tú lo ejecutas.
 - **Cero dependencias externas en Go:** solo utiliza la biblioteca estándar de Go, por lo que todo el código es fácil de auditar.
-- **Solo almacenamiento local:** idioma, preferencia de ocultas, favoritos, hasta 30 carpetas recientes y la caché de nombres de carpetas (`index-cache.json`) se guardan en:
+- **Solo almacenamiento local:** idioma, preferencias de ocultas y de archivos, favoritos, hasta 30 carpetas recientes y la caché de nombres de carpetas (`index-cache.json`) se guardan en:
   - **macOS:** `~/Library/Application Support/clearpath/state.json`
   - **Windows:** `%AppData%\clearpath\state.json`
   - **Linux:** `~/.config/clearpath/state.json`

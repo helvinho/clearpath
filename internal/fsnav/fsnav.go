@@ -11,29 +11,14 @@ import (
 	"github.com/helvinho/clearpath/internal/i18n"
 )
 
-const maxPreviewScan = 500
+// maxSubdirProbe caps how many entries MayHaveSubdirs reads from one folder.
+const maxSubdirProbe = 500
 
 // DirEntry describes a selectable subdirectory.
 type DirEntry struct {
 	Name   string `json:"name"`
 	Path   string `json:"path"`
 	Hidden bool   `json:"hidden"`
-}
-
-// PreviewItem describes a file or folder shown in the preview pane.
-type PreviewItem struct {
-	Name  string
-	IsDir bool
-}
-
-// DirPreview summarizes the contents of a directory without blocking on huge folders.
-type DirPreview struct {
-	Path      string
-	DirCount  int
-	FileCount int
-	Items     []PreviewItem
-	Truncated bool
-	Err       error
 }
 
 // Shortcut represents a beginner-friendly system folder shortcut.
@@ -80,13 +65,7 @@ func ListDirs(dir string, showHidden bool) ([]DirEntry, error) {
 		name := entry.Name()
 		fullPath := filepath.Join(dir, name)
 
-		isDir := entry.IsDir()
-		if !isDir && entry.Type()&os.ModeSymlink != 0 {
-			if info, serr := os.Stat(fullPath); serr == nil && info.IsDir() {
-				isDir = true
-			}
-		}
-		if !isDir {
+		if !isDirEntry(entry, fullPath) {
 			continue
 		}
 
@@ -112,78 +91,100 @@ func ListDirs(dir string, showHidden bool) ([]DirEntry, error) {
 	return dirs, nil
 }
 
-// PreviewDir scans up to maxPreviewScan entries in dir and returns counts and sample items.
-func PreviewDir(dir string, showHidden bool, maxItems int) DirPreview {
-	if maxItems <= 0 {
-		maxItems = 8
+// isDirEntry reports whether entry is a folder or a symlink pointing to one.
+func isDirEntry(entry os.DirEntry, fullPath string) bool {
+	if entry.IsDir() {
+		return true
 	}
-	preview := DirPreview{Path: dir}
+	if entry.Type()&os.ModeSymlink == 0 {
+		return false
+	}
+	info, err := os.Stat(fullPath)
+	return err == nil && info.IsDir()
+}
 
-	f, err := os.Open(dir)
+// ListFiles returns up to limit file names inside dir, sorted, plus the total
+// number of files found.
+func ListFiles(dir string, showHidden bool, limit int) (names []string, total int, err error) {
+	entries, err := os.ReadDir(dir)
 	if err != nil {
-		preview.Err = err
-		return preview
+		return nil, 0, err
 	}
-	defer f.Close()
-
-	entries, err := f.ReadDir(maxPreviewScan + 1)
-	if err != nil && len(entries) == 0 {
-		preview.Err = err
-		return preview
-	}
-	if len(entries) > maxPreviewScan {
-		preview.Truncated = true
-		entries = entries[:maxPreviewScan]
-	}
-
-	var dirNames []string
-	var fileNames []string
 	for _, entry := range entries {
 		name := entry.Name()
 		fullPath := filepath.Join(dir, name)
-		if !showHidden && IsHidden(fullPath, name) {
+		if isDirEntry(entry, fullPath) || (!showHidden && IsHidden(fullPath, name)) {
 			continue
 		}
-		isDir := entry.IsDir()
-		if !isDir && entry.Type()&os.ModeSymlink != 0 {
-			if info, serr := os.Stat(fullPath); serr == nil && info.IsDir() {
-				isDir = true
-			}
-		}
-		if isDir {
-			preview.DirCount++
-			dirNames = append(dirNames, name)
-		} else {
-			preview.FileCount++
-			fileNames = append(fileNames, name)
-		}
+		names = append(names, name)
 	}
+	sort.Slice(names, func(i, j int) bool {
+		li, lj := strings.ToLower(names[i]), strings.ToLower(names[j])
+		if li != lj {
+			return li < lj
+		}
+		return names[i] < names[j]
+	})
+	total = len(names)
+	if total > limit {
+		names = names[:limit]
+	}
+	return names, total, nil
+}
 
-	sortCI := func(slice []string) {
-		sort.Slice(slice, func(i, j int) bool {
-			li, lj := strings.ToLower(slice[i]), strings.ToLower(slice[j])
-			if li != lj {
-				return li < lj
-			}
-			return slice[i] < slice[j]
-		})
-	}
-	sortCI(dirNames)
-	sortCI(fileNames)
+// protectedHomeDirs are folders macOS guards with a permission prompt.
+var protectedHomeDirs = map[string]bool{
+	"desktop": true, "documents": true, "downloads": true, "library": true,
+	"movies": true, "music": true, "pictures": true,
+}
 
-	for _, name := range dirNames {
-		if len(preview.Items) >= maxItems {
-			break
+// MayHaveSubdirs reports whether dir looks expandable. It answers true without
+// touching the folder when reading it could be slow or trigger a permission
+// prompt the user did not ask for.
+func MayHaveSubdirs(dir, home string, showHidden bool) bool {
+	if runtime.GOOS == "darwin" {
+		parent := filepath.Dir(filepath.Clean(dir))
+		if parent == "/Volumes" {
+			return true
 		}
-		preview.Items = append(preview.Items, PreviewItem{Name: name, IsDir: true})
-	}
-	for _, name := range fileNames {
-		if len(preview.Items) >= maxItems {
-			break
+		if home != "" && parent == filepath.Clean(home) && protectedHomeDirs[strings.ToLower(filepath.Base(dir))] {
+			return true
 		}
-		preview.Items = append(preview.Items, PreviewItem{Name: name, IsDir: false})
 	}
-	return preview
+	f, err := os.Open(dir)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+
+	entries, _ := f.ReadDir(maxSubdirProbe)
+	for _, entry := range entries {
+		fullPath := filepath.Join(dir, entry.Name())
+		if isDirEntry(entry, fullPath) && (showHidden || !IsHidden(fullPath, entry.Name())) {
+			return true
+		}
+	}
+	return len(entries) == maxSubdirProbe
+}
+
+// DisplayPath returns dir with the home folder shortened to "~".
+func DisplayPath(dir, home string) string {
+	clean := filepath.Clean(dir)
+	if home == "" {
+		return clean
+	}
+	cleanHome := filepath.Clean(home)
+	cmpDir, cmpHome := clean, cleanHome
+	if runtime.GOOS == "windows" {
+		cmpDir, cmpHome = strings.ToLower(clean), strings.ToLower(cleanHome)
+	}
+	if cmpDir == cmpHome {
+		return "~"
+	}
+	if strings.HasPrefix(cmpDir, cmpHome+string(filepath.Separator)) {
+		return "~" + clean[len(cleanHome):]
+	}
+	return clean
 }
 
 // SystemShortcuts returns existing beginner-friendly shortcuts for the current user.

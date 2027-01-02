@@ -16,39 +16,51 @@ import (
 	"github.com/helvinho/clearpath/internal/term"
 )
 
-// Tab selects the active navigation pane.
+const (
+	maxSearchResults = 50
+	maxTreeFiles     = 8
+	maxPlacesRecents = 10
+)
+
+// Tab selects the active screen.
 type Tab int
 
 const (
-	TabBrowse Tab = iota
-	TabShortcuts
-	TabRecents
+	TabBrowse Tab = iota // folder tree
+	TabPlaces            // favorites, recents and shortcuts
 )
 
-// ItemKind identifies what happens when the user activates an entry.
+// ItemKind identifies what a row represents.
 type ItemKind int
 
 const (
-	ItemCurrentDir ItemKind = iota
-	ItemParentDir
-	ItemSwitchDrive
+	ItemRoot ItemKind = iota
 	ItemFolder
 	ItemDrive
 	ItemShortcut
 	ItemFavorite
 	ItemRecent
+
+	// Rows below are informative only: the cursor skips them.
+	ItemContext // ancestor of a search match
+	ItemFile
+	ItemHeading
 )
 
-// ListItem represents one selectable row in the TUI list.
+// ListItem represents one row of the screen.
 type ListItem struct {
 	Kind     ItemKind
 	Label    string
-	Sublabel string
+	Sublabel string // parent location, shown dimmed on flat lists
 	Path     string
-	Hidden   bool
+	Guides   string // tree branches drawn before the label
+	Open     bool
 	Favorite bool
-	Visits   int
-	Score    int
+}
+
+// Selectable reports whether the cursor can stop on the row.
+func (it ListItem) Selectable() bool {
+	return it.Kind < ItemContext
 }
 
 // Options configures a Clear Path TUI session.
@@ -64,6 +76,16 @@ type Options struct {
 	HomeDir      string   // optional override (used in tests)
 }
 
+type dirListing struct {
+	entries []fsnav.DirEntry
+	err     error
+}
+
+type fileListing struct {
+	names []string
+	total int
+}
+
 // Model holds all state for the Elm-style Clear Path TUI.
 type Model struct {
 	Store     *store.Store
@@ -72,14 +94,13 @@ type Model struct {
 	NoColor   bool
 	Width     int
 	Height    int
-	Cwd       string
+	Root      string // folder at the top of the tree
 	Tab       Tab
 	Query     string
 	ShowDrive bool
+	ShowHelp  bool
 	Drives    []string
 
-	Entries   []fsnav.DirEntry
-	DirErr    error
 	Shortcuts []fsnav.Shortcut
 	Items     []ListItem
 	Cursor    int
@@ -92,10 +113,15 @@ type Model struct {
 	Canceled   bool
 	ResultPath string
 
-	previewCache    map[string]fsnav.DirPreview
+	open         map[string]bool
+	dirCache     map[string]dirListing
+	fileCache    map[string]fileListing
+	subdirsCache map[string]bool
+	matchCount   int
+
 	deepIndex       []fsnav.DirEntry
 	deepIndexed     bool
-	deepIndexCwd    string
+	deepIndexRoot   string
 	deepIndexHidden bool
 	indexCachePath  string
 	saveErr         error
@@ -136,7 +162,6 @@ func NewModel(opts Options) *Model {
 	if abs, err := filepath.Abs(startDir); err == nil {
 		startDir = abs
 	}
-	startDir = filepath.Clean(startDir)
 
 	width := opts.Width
 	if width <= 0 {
@@ -159,22 +184,24 @@ func NewModel(opts Options) *Model {
 		NoColor:        opts.NoColor,
 		Width:          width,
 		Height:         height,
-		Cwd:            startDir,
-		Tab:            TabBrowse,
+		Root:           filepath.Clean(startDir),
 		Query:          strings.TrimSpace(opts.InitialQuery),
 		Drives:         drives,
-		previewCache:   make(map[string]fsnav.DirPreview),
+		open:           make(map[string]bool),
 		indexCachePath: filepath.Join(st.Dir(), "index-cache.json"),
 	}
+	m.clearDirCaches()
 	m.refreshShortcuts()
-	m.loadDir(startDir, "")
-	// On initial launch with no query, pre-select the first subfolder if available
-	// so `cd` followed by `Enter` dives straight in.
-	if m.Query == "" && m.Tab == TabBrowse {
-		m.selectFirstSubfolder()
-	}
-	m.ensureCursorVisible()
+	// The cursor starts on the current folder, so a stray Enter never moves
+	// the user somewhere they did not pick.
+	m.rebuild("")
 	return m
+}
+
+func (m *Model) clearDirCaches() {
+	m.dirCache = make(map[string]dirListing)
+	m.fileCache = make(map[string]fileListing)
+	m.subdirsCache = make(map[string]bool)
 }
 
 func (m *Model) refreshShortcuts() {
@@ -185,322 +212,481 @@ func (m *Model) refreshShortcuts() {
 	}
 }
 
-func (m *Model) loadDir(dir string, selectPath string) {
-	clean := filepath.Clean(dir)
-	if !samePath(m.deepIndexCwd, clean) || m.deepIndexHidden != m.Store.State.ShowHidden {
-		m.deepIndexed = false
-		m.deepIndex = nil
+func (m *Model) listDir(path string) dirListing {
+	key := pathKey(path)
+	if cached, ok := m.dirCache[key]; ok {
+		return cached
 	}
-	m.Cwd = clean
-	m.ShowDrive = false
-	entries, err := fsnav.ListDirs(clean, m.Store.State.ShowHidden)
-	m.Entries = entries
-	m.DirErr = err
-	m.rebuildItems()
+	entries, err := fsnav.ListDirs(path, m.Store.State.ShowHidden)
+	l := dirListing{entries: entries, err: err}
+	m.dirCache[key] = l
+	return l
+}
 
-	if selectPath != "" {
-		for i, item := range m.Items {
-			if samePath(item.Path, selectPath) && item.Kind != ItemCurrentDir && item.Kind != ItemParentDir {
-				m.Cursor = i
-				m.ensureCursorVisible()
-				return
+func (m *Model) listFiles(path string) fileListing {
+	key := pathKey(path)
+	if cached, ok := m.fileCache[key]; ok {
+		return cached
+	}
+	names, total, _ := fsnav.ListFiles(path, m.Store.State.ShowHidden, maxTreeFiles)
+	l := fileListing{names: names, total: total}
+	m.fileCache[key] = l
+	return l
+}
+
+// hasSubdirs is only asked about rows that are on screen, which keeps startup
+// fast in folders with many children.
+func (m *Model) hasSubdirs(path string) bool {
+	key := pathKey(path)
+	if l, ok := m.dirCache[key]; ok {
+		return len(l.entries) > 0
+	}
+	if has, ok := m.subdirsCache[key]; ok {
+		return has
+	}
+	has := fsnav.MayHaveSubdirs(path, m.HomeDir, m.Store.State.ShowHidden)
+	m.subdirsCache[key] = has
+	return has
+}
+
+func (m *Model) searching() bool {
+	return strings.TrimSpace(m.Query) != ""
+}
+
+// rebuild recomputes the visible rows. The cursor goes to selectPath when that
+// folder is listed, and otherwise to the first row it can stop on.
+func (m *Model) rebuild(selectPath string) {
+	m.Cursor = 0
+	m.Scroll = 0
+	switch {
+	case m.searching():
+		var best string
+		m.Items, best = m.buildSearchItems(strings.TrimSpace(m.Query))
+		if selectPath == "" {
+			selectPath = best
+		}
+	case m.ShowDrive:
+		m.Items = m.buildDriveItems()
+	case m.Tab == TabPlaces:
+		m.Items = m.buildPlacesItems()
+	default:
+		m.Items = m.buildTreeItems()
+	}
+	if selectPath == "" || !m.selectPath(selectPath) {
+		m.Cursor = m.nearestSelectable(0, 1)
+	}
+	m.ensureCursorVisible()
+}
+
+func (m *Model) selectPath(path string) bool {
+	for i, item := range m.Items {
+		if item.Selectable() && samePath(item.Path, path) {
+			m.Cursor = i
+			m.ensureCursorVisible()
+			return true
+		}
+	}
+	return false
+}
+
+// selectPathOrAncestor keeps the user's place when the selected folder itself
+// is no longer listed (for example after hiding hidden folders).
+func (m *Model) selectPathOrAncestor(path string) {
+	for path != "" {
+		if m.selectPath(path) {
+			return
+		}
+		parent, ok := fsnav.ParentDir(path)
+		if !ok {
+			return
+		}
+		path = parent
+	}
+}
+
+// nearestSelectable returns the first selectable row from i in direction dir,
+// falling back to the opposite direction.
+func (m *Model) nearestSelectable(i, dir int) int {
+	if len(m.Items) == 0 {
+		return 0
+	}
+	i = min(max(i, 0), len(m.Items)-1)
+	for _, step := range []int{dir, -dir} {
+		for j := i; j >= 0 && j < len(m.Items); j += step {
+			if m.Items[j].Selectable() {
+				return j
 			}
 		}
 	}
-	m.Cursor = 0
-	m.Scroll = 0
-	m.ensureCursorVisible()
+	return i
 }
 
-func (m *Model) selectFirstSubfolder() {
-	for i, item := range m.Items {
-		if item.Kind == ItemFolder {
-			m.Cursor = i
-			return
+func (m *Model) folderLabel(path string) string {
+	if m.HomeDir != "" && samePath(path, m.HomeDir) {
+		return "~"
+	}
+	return fsnav.BaseName(path)
+}
+
+// parentLocation returns where a folder lives, to tell apart equal names.
+func (m *Model) parentLocation(path string) string {
+	parent, ok := fsnav.ParentDir(path)
+	if !ok {
+		return ""
+	}
+	return fsnav.DisplayPath(parent, m.HomeDir)
+}
+
+func branch(last bool) (own, children string) {
+	if last {
+		return "└─ ", "   "
+	}
+	return "├─ ", "│  "
+}
+
+func (m *Model) buildTreeItems() []ListItem {
+	items := []ListItem{{
+		Kind:     ItemRoot,
+		Label:    m.folderLabel(m.Root),
+		Path:     m.Root,
+		Open:     true,
+		Favorite: m.Store.IsFavorite(m.Root),
+	}}
+
+	var walk func(dir, guides string)
+	walk = func(dir, guides string) {
+		entries := m.listDir(dir).entries
+		var files fileListing
+		if m.Store.State.ShowFiles {
+			files = m.listFiles(dir)
 		}
-	}
-	m.Cursor = 0
-}
-
-func (m *Model) rebuildItems() {
-	q := strings.TrimSpace(m.Query)
-	if q != "" {
-		m.Items = m.buildSearchItems(q)
-	} else {
-		switch m.Tab {
-		case TabShortcuts:
-			m.Items = m.buildShortcutItems()
-		case TabRecents:
-			m.Items = m.buildRecentItems()
-		default:
-			m.Items = m.buildBrowseItems()
+		hiddenFiles := files.total - len(files.names)
+		total := len(entries) + len(files.names)
+		if hiddenFiles > 0 {
+			total++
 		}
-	}
-	if m.Cursor >= len(m.Items) {
-		m.Cursor = len(m.Items) - 1
-	}
-	if m.Cursor < 0 {
-		m.Cursor = 0
-	}
-	m.ensureCursorVisible()
-}
 
-func (m *Model) buildBrowseItems() []ListItem {
-	if m.ShowDrive && len(m.Drives) > 0 {
-		items := make([]ListItem, 0, len(m.Drives))
-		for _, drive := range m.Drives {
+		row := 0
+		for _, e := range entries {
+			row++
+			own, children := branch(row == total)
+			isOpen := m.open[pathKey(e.Path)]
 			items = append(items, ListItem{
-				Kind:     ItemDrive,
-				Label:    drive,
-				Sublabel: m.Msg.CatDrive,
-				Path:     drive,
-				Favorite: m.Store.IsFavorite(drive),
+				Kind:     ItemFolder,
+				Label:    e.Name,
+				Path:     e.Path,
+				Guides:   guides + own,
+				Open:     isOpen,
+				Favorite: m.Store.IsFavorite(e.Path),
 			})
+			if isOpen {
+				walk(e.Path, guides+children)
+			}
 		}
-		return items
+		for _, name := range files.names {
+			row++
+			own, _ := branch(row == total)
+			items = append(items, ListItem{Kind: ItemFile, Label: name, Guides: guides + own})
+		}
+		if hiddenFiles > 0 {
+			label := m.Msg.MoreFilesOne
+			if hiddenFiles > 1 {
+				label = fmt.Sprintf(m.Msg.MoreFiles, hiddenFiles)
+			}
+			own, _ := branch(true)
+			items = append(items, ListItem{Kind: ItemFile, Label: label, Guides: guides + own})
+		}
 	}
+	walk(m.Root, "")
+	return items
+}
 
-	items := make([]ListItem, 0, len(m.Entries)+3)
-	items = append(items, ListItem{
-		Kind:     ItemCurrentDir,
-		Label:    fmt.Sprintf("%s (%s)", m.Msg.EnterCurrentDir, fsnav.BaseName(m.Cwd)),
-		Sublabel: m.Msg.CatCurrent,
-		Path:     m.Cwd,
-		Favorite: m.Store.IsFavorite(m.Cwd),
-	})
-
-	if parent, hasParent := fsnav.ParentDir(m.Cwd); hasParent {
+func (m *Model) buildDriveItems() []ListItem {
+	items := []ListItem{{Kind: ItemHeading, Label: m.Msg.DrivesHeader}}
+	for _, drive := range m.Drives {
 		items = append(items, ListItem{
-			Kind:     ItemParentDir,
-			Label:    m.Msg.GoParentDir,
-			Sublabel: m.Msg.CatParent,
-			Path:     parent,
-		})
-	} else if len(m.Drives) > 1 {
-		items = append(items, ListItem{
-			Kind:     ItemSwitchDrive,
-			Label:    m.Msg.SwitchDrive,
-			Sublabel: m.Msg.CatDrive,
-		})
-	}
-
-	for _, e := range m.Entries {
-		items = append(items, ListItem{
-			Kind:     ItemFolder,
-			Label:    e.Name,
-			Sublabel: m.Msg.CatFolder,
-			Path:     e.Path,
-			Hidden:   e.Hidden,
-			Favorite: m.Store.IsFavorite(e.Path),
+			Kind:     ItemDrive,
+			Label:    drive,
+			Path:     drive,
+			Favorite: m.Store.IsFavorite(drive),
 		})
 	}
 	return items
 }
 
-func (m *Model) buildShortcutItems() []ListItem {
+func (m *Model) buildPlacesItems() []ListItem {
 	seen := make(map[string]bool)
 	var items []ListItem
+	addGroup := func(title string, group []ListItem) {
+		if len(group) == 0 {
+			return
+		}
+		items = append(items, ListItem{Kind: ItemHeading, Label: title})
+		items = append(items, group...)
+	}
 
+	var favorites, recents, shortcuts []ListItem
 	for _, fav := range m.Store.State.Favorites {
-		key := pathKey(fav)
-		if seen[key] {
+		if seen[pathKey(fav)] {
 			continue
 		}
-		seen[key] = true
-		items = append(items, ListItem{
+		seen[pathKey(fav)] = true
+		favorites = append(favorites, ListItem{
 			Kind:     ItemFavorite,
-			Label:    fsnav.BaseName(fav),
-			Sublabel: m.Msg.CatFavorite,
+			Label:    m.folderLabel(fav),
+			Sublabel: m.parentLocation(fav),
 			Path:     fav,
 			Favorite: true,
 		})
 	}
-
 	for _, sc := range m.Shortcuts {
-		key := pathKey(sc.Path)
-		if seen[key] {
+		if seen[pathKey(sc.Path)] {
 			continue
 		}
-		seen[key] = true
-		items = append(items, ListItem{
+		seen[pathKey(sc.Path)] = true
+		shortcuts = append(shortcuts, ListItem{
 			Kind:     ItemShortcut,
 			Label:    sc.Name,
-			Sublabel: m.Msg.CatShortcut,
+			Sublabel: fsnav.DisplayPath(sc.Path, m.HomeDir),
 			Path:     sc.Path,
-			Favorite: m.Store.IsFavorite(sc.Path),
 		})
 	}
-	return items
-}
-
-func (m *Model) buildRecentItems() []ListItem {
-	items := make([]ListItem, 0, len(m.Store.State.Recents))
 	for _, rec := range m.Store.State.Recents {
-		items = append(items, ListItem{
+		if len(recents) >= maxPlacesRecents {
+			break
+		}
+		if seen[pathKey(rec.Path)] {
+			continue
+		}
+		seen[pathKey(rec.Path)] = true
+		recents = append(recents, ListItem{
 			Kind:     ItemRecent,
-			Label:    fsnav.BaseName(rec.Path),
-			Sublabel: m.Msg.CatRecent,
+			Label:    m.folderLabel(rec.Path),
+			Sublabel: m.parentLocation(rec.Path),
 			Path:     rec.Path,
-			Favorite: m.Store.IsFavorite(rec.Path),
-			Visits:   rec.Visits,
 		})
 	}
+
+	addGroup(m.Msg.PlacesFavorites, favorites)
+	addGroup(m.Msg.PlacesRecents, recents)
+	addGroup(m.Msg.PlacesShortcuts, shortcuts)
 	return items
 }
 
 func (m *Model) ensureDeepIndex() {
-	if m.deepIndexed && samePath(m.deepIndexCwd, m.Cwd) && m.deepIndexHidden == m.Store.State.ShowHidden {
+	if m.deepIndexed && samePath(m.deepIndexRoot, m.Root) && m.deepIndexHidden == m.Store.State.ShowHidden {
 		return
 	}
-	roots := []fsnav.IndexRoot{{Path: m.Cwd, MaxDepth: 4}}
+	roots := []fsnav.IndexRoot{{Path: m.Root, MaxDepth: 4}}
 	// Also index common user shortcuts (Documents, Desktop, Downloads, Projects)
 	// so nested folders are found even when searching from a different directory.
 	for _, sc := range m.Shortcuts {
 		if m.HomeDir != "" && samePath(sc.Path, m.HomeDir) {
 			continue
 		}
-		if samePath(sc.Path, m.Cwd) {
+		if samePath(sc.Path, m.Root) {
 			continue
 		}
 		roots = append(roots, fsnav.IndexRoot{Path: sc.Path, MaxDepth: 3})
 	}
 	m.deepIndex = fsnav.IndexSubdirsCached(m.indexCachePath, roots, m.HomeDir, m.Store.State.ShowHidden, fsnav.DefaultMaxIndexDirs)
 	m.deepIndexed = true
-	m.deepIndexCwd = m.Cwd
+	m.deepIndexRoot = m.Root
 	m.deepIndexHidden = m.Store.State.ShowHidden
 }
 
-func (m *Model) buildSearchItems(query string) []ListItem {
+type searchHit struct {
+	path     string
+	label    string
+	score    int
+	priority int
+	direct   bool // the query appears literally in the folder name
+}
+
+// findHits scores every known folder against query, best match first.
+func (m *Model) findHits(query string) []searchHit {
 	m.ensureDeepIndex()
+	folded := search.Fold(query)
+	byPath := make(map[string]searchHit)
 
-	type scored struct {
-		item     ListItem
-		priority int
-	}
-	byPath := make(map[string]scored)
-
-	consider := func(item ListItem, priority int) {
-		okLabel, sLabel := search.Match(query, item.Label)
-		base := fsnav.BaseName(item.Path)
-		okBase, sBase := search.Match(query, base)
-		ok := okLabel || okBase
-		score := sLabel
-		if sBase > score {
-			score = sBase
-		}
-		if !ok {
-			// Also allow matching on the last two path segments for disambiguation.
-			short := fsnav.FormatBreadcrumb(item.Path, m.HomeDir, 80)
-			if okPath, sPath := search.Match(query, short); okPath {
-				ok = true
-				score = sPath / 2
-				if score < 1 {
-					score = 1
-				}
+	consider := func(path, label string, priority int) {
+		base := fsnav.BaseName(path)
+		okLabel, score := search.Match(query, label)
+		okBase, baseScore := search.Match(query, base)
+		score = max(score, baseScore)
+		if !okLabel && !okBase {
+			// Also allow matching on the whole path ("projects web").
+			okPath, pathScore := search.Match(query, fsnav.FormatBreadcrumb(path, m.HomeDir, 80))
+			if !okPath {
+				return
 			}
+			score = max(pathScore/2, 1)
 		}
-		if !ok {
-			return
+		hit := searchHit{
+			path:     path,
+			label:    label,
+			score:    score,
+			priority: priority,
+			direct:   strings.Contains(search.Fold(label), folded) || strings.Contains(search.Fold(base), folded),
 		}
-		item.Score = score
-		key := pathKey(item.Path)
-		if existing, exists := byPath[key]; exists {
-			if score > existing.item.Score || (score == existing.item.Score && priority > existing.priority) {
-				if existing.item.Favorite {
-					item.Favorite = true
-				}
-				byPath[key] = scored{item: item, priority: priority}
-			} else if item.Favorite {
-				existing.item.Favorite = true
-				byPath[key] = existing
-			}
-			return
+		key := pathKey(path)
+		old, exists := byPath[key]
+		if !exists || hit.score > old.score || (hit.score == old.score && hit.priority > old.priority) {
+			byPath[key] = hit
 		}
-		byPath[key] = scored{item: item, priority: priority}
 	}
 
-	for _, e := range m.Entries {
-		consider(ListItem{
-			Kind:     ItemFolder,
-			Label:    e.Name,
-			Sublabel: m.Msg.CatFolder,
-			Path:     e.Path,
-			Hidden:   e.Hidden,
-			Favorite: m.Store.IsFavorite(e.Path),
-		}, 4)
+	for _, e := range m.listDir(m.Root).entries {
+		consider(e.Path, e.Name, 4)
 	}
 	for _, fav := range m.Store.State.Favorites {
-		consider(ListItem{
-			Kind:     ItemFavorite,
-			Label:    fsnav.BaseName(fav),
-			Sublabel: m.Msg.CatFavorite,
-			Path:     fav,
-			Favorite: true,
-		}, 3)
+		consider(fav, fsnav.BaseName(fav), 3)
 	}
 	for _, sc := range m.Shortcuts {
-		consider(ListItem{
-			Kind:     ItemShortcut,
-			Label:    sc.Name,
-			Sublabel: m.Msg.CatShortcut,
-			Path:     sc.Path,
-			Favorite: m.Store.IsFavorite(sc.Path),
-		}, 2)
+		consider(sc.Path, sc.Name, 2)
 	}
 	for _, rec := range m.Store.State.Recents {
-		consider(ListItem{
-			Kind:     ItemRecent,
-			Label:    fsnav.BaseName(rec.Path),
-			Sublabel: m.Msg.CatRecent,
-			Path:     rec.Path,
-			Favorite: m.Store.IsFavorite(rec.Path),
-			Visits:   rec.Visits,
-		}, 1)
+		consider(rec.Path, fsnav.BaseName(rec.Path), 1)
 	}
 	for _, sub := range m.deepIndex {
-		parentLabel := m.Msg.CatFolder
-		if parent, hasParent := fsnav.ParentDir(sub.Path); hasParent {
-			parentLabel = fsnav.BaseName(parent)
-		}
-		consider(ListItem{
-			Kind:     ItemFolder,
-			Label:    sub.Name,
-			Sublabel: parentLabel,
-			Path:     sub.Path,
-			Hidden:   sub.Hidden,
-			Favorite: m.Store.IsFavorite(sub.Path),
-		}, 0)
+		consider(sub.Path, sub.Name, 0)
 	}
 
-	results := make([]scored, 0, len(byPath))
-	for _, sc := range byPath {
-		results = append(results, sc)
+	hits := make([]searchHit, 0, len(byPath))
+	anyDirect := false
+	for _, hit := range byPath {
+		hits = append(hits, hit)
+		anyDirect = anyDirect || hit.direct
 	}
-	sort.Slice(results, func(i, j int) bool {
-		if results[i].item.Score != results[j].item.Score {
-			return results[i].item.Score > results[j].item.Score
+	// Loose matches (scattered letters) only help when nothing matches literally.
+	if anyDirect {
+		kept := hits[:0]
+		for _, hit := range hits {
+			if hit.direct {
+				kept = append(kept, hit)
+			}
 		}
-		if results[i].priority != results[j].priority {
-			return results[i].priority > results[j].priority
+		hits = kept
+	}
+	sort.Slice(hits, func(i, j int) bool {
+		if hits[i].score != hits[j].score {
+			return hits[i].score > hits[j].score
 		}
-		return strings.ToLower(results[i].item.Label) < strings.ToLower(results[j].item.Label)
+		if hits[i].priority != hits[j].priority {
+			return hits[i].priority > hits[j].priority
+		}
+		return hits[i].path < hits[j].path
 	})
+	if len(hits) > maxSearchResults {
+		hits = hits[:maxSearchResults]
+	}
+	return hits
+}
 
-	const maxSearchResults = 200
-	if len(results) > maxSearchResults {
-		results = results[:maxSearchResults]
+// buildSearchItems shows matches below the current folder as a pruned tree and
+// everything else as a flat list. It also returns the path of the best match.
+func (m *Model) buildSearchItems(query string) (items []ListItem, best string) {
+	hits := m.findHits(query)
+	m.matchCount = len(hits)
+	if len(hits) == 0 {
+		return nil, ""
 	}
 
-	items := make([]ListItem, 0, len(results))
-	for _, sc := range results {
-		items = append(items, sc.item)
+	type node struct {
+		path     string
+		children map[string]bool
+		hit      bool
 	}
-	return items
+	nodes := make(map[string]*node)
+	nodeFor := func(path string) *node {
+		key := pathKey(path)
+		n, ok := nodes[key]
+		if !ok {
+			n = &node{path: path, children: make(map[string]bool)}
+			nodes[key] = n
+		}
+		return n
+	}
+
+	var outside []searchHit
+	for _, hit := range hits {
+		if !isWithin(hit.path, m.Root) {
+			outside = append(outside, hit)
+			continue
+		}
+		nodeFor(hit.path).hit = true
+		for p := hit.path; !samePath(p, m.Root); {
+			parent, ok := fsnav.ParentDir(p)
+			if !ok {
+				break
+			}
+			nodeFor(parent).children[pathKey(p)] = true
+			p = parent
+		}
+	}
+
+	var walk func(n *node, guides, children string)
+	walk = func(n *node, guides, children string) {
+		item := ListItem{
+			Kind:     ItemContext,
+			Label:    fsnav.BaseName(n.path),
+			Path:     n.path,
+			Guides:   guides,
+			Open:     len(n.children) > 0,
+			Favorite: m.Store.IsFavorite(n.path),
+		}
+		if n.hit {
+			item.Kind = ItemFolder
+		}
+		if samePath(n.path, m.Root) {
+			item.Label = m.folderLabel(n.path)
+			if n.hit {
+				item.Kind = ItemRoot
+			}
+		}
+		items = append(items, item)
+
+		keys := make([]string, 0, len(n.children))
+		for key := range n.children {
+			keys = append(keys, key)
+		}
+		sort.Slice(keys, func(i, j int) bool {
+			li, lj := strings.ToLower(keys[i]), strings.ToLower(keys[j])
+			if li != lj {
+				return li < lj
+			}
+			return keys[i] < keys[j]
+		})
+		for i, key := range keys {
+			own, below := branch(i == len(keys)-1)
+			walk(nodes[key], children+own, children+below)
+		}
+	}
+	if root, ok := nodes[pathKey(m.Root)]; ok {
+		walk(root, "", "")
+	}
+
+	if len(outside) > 0 && len(items) > 0 {
+		items = append(items, ListItem{Kind: ItemHeading, Label: m.Msg.SearchElsewhere})
+	}
+	for _, hit := range outside {
+		items = append(items, ListItem{
+			Kind:     ItemRecent,
+			Label:    hit.label,
+			Sublabel: m.parentLocation(hit.path),
+			Path:     hit.path,
+			Favorite: m.Store.IsFavorite(hit.path),
+		})
+	}
+	return items, hits[0].path
 }
 
 // Update applies a single terminal event to the model.
 func (m *Model) Update(ev term.KeyEvent) {
-	if ev.Type == term.KeyResize {
+	switch ev.Type {
+	case term.KeyUnknown:
+		return
+	case term.KeyResize:
 		if ev.Width > 0 {
 			m.Width = ev.Width
 		}
@@ -509,296 +695,290 @@ func (m *Model) Update(ev term.KeyEvent) {
 		}
 		m.ensureCursorVisible()
 		return
-	}
-
-	// Clear transient toast on next meaningful interaction.
-	if ev.Type != term.KeyUnknown {
-		m.Toast = ""
-	}
-
-	switch ev.Type {
 	case term.KeyCtrlC, term.KeyEOF:
 		m.Canceled = true
 		m.Done = true
 		return
+	}
 
+	m.Toast = ""
+	if m.ShowHelp {
+		// Any key closes the help screen.
+		m.ShowHelp = false
+		return
+	}
+
+	switch ev.Type {
 	case term.KeyEsc:
-		if m.ShowDrive {
+		switch {
+		case m.Query != "":
+			m.setQuery("")
+		case m.ShowDrive:
 			m.ShowDrive = false
-			m.rebuildItems()
-			return
+			m.rebuild("")
+		default:
+			m.Canceled = true
+			m.Done = true
 		}
+	case term.KeyCtrlU, term.KeyDelete:
 		if m.Query != "" {
-			m.Query = ""
-			m.Cursor = 0
-			m.Scroll = 0
-			m.rebuildItems()
-			m.Toast = m.Msg.ToastSearchCleared
-			return
+			m.setQuery("")
 		}
-		m.Canceled = true
-		m.Done = true
-		return
-
-	case term.KeyCtrlU:
-		if m.Query != "" {
-			m.Query = ""
-			m.Cursor = 0
-			m.Scroll = 0
-			m.rebuildItems()
-			m.Toast = m.Msg.ToastSearchCleared
-		}
-		return
-
-	case term.KeyTab:
+	case term.KeyTab, term.KeyShiftTab:
 		m.Query = ""
 		m.ShowDrive = false
-		m.Tab = (m.Tab + 1) % 3
-		m.Cursor = 0
-		m.Scroll = 0
-		m.rebuildItems()
-		return
-
-	case term.KeyShiftTab:
-		m.Query = ""
-		m.ShowDrive = false
-		m.Tab = (m.Tab + 2) % 3
-		m.Cursor = 0
-		m.Scroll = 0
-		m.rebuildItems()
-		return
-
+		if m.Tab == TabBrowse {
+			m.Tab = TabPlaces
+		} else {
+			m.Tab = TabBrowse
+		}
+		m.rebuild("")
 	case term.KeyUp:
-		if m.Cursor > 0 {
-			m.Cursor--
-			m.ensureCursorVisible()
-		}
-		return
-
+		m.moveCursor(m.Cursor-1, -1)
 	case term.KeyDown:
-		if m.Cursor < len(m.Items)-1 {
-			m.Cursor++
-			m.ensureCursorVisible()
-		}
-		return
-
+		m.moveCursor(m.Cursor+1, 1)
 	case term.KeyHome:
-		m.Cursor = 0
-		m.ensureCursorVisible()
-		return
-
+		m.moveCursor(0, 1)
 	case term.KeyEnd:
-		if len(m.Items) > 0 {
-			m.Cursor = len(m.Items) - 1
-			m.ensureCursorVisible()
-		}
-		return
-
+		m.moveCursor(len(m.Items)-1, -1)
 	case term.KeyPageUp:
-		step := m.listHeight()
-		m.Cursor -= step
-		if m.Cursor < 0 {
-			m.Cursor = 0
-		}
-		m.ensureCursorVisible()
-		return
-
+		m.moveCursor(m.Cursor-m.listHeight(), -1)
 	case term.KeyPageDown:
-		step := m.listHeight()
-		m.Cursor += step
-		if m.Cursor >= len(m.Items) {
-			m.Cursor = len(m.Items) - 1
-		}
-		if m.Cursor < 0 {
-			m.Cursor = 0
-		}
-		m.ensureCursorVisible()
-		return
-
+		m.moveCursor(m.Cursor+m.listHeight(), 1)
 	case term.KeyRight:
-		m.handleDive()
-		return
-
+		m.handleOpen()
 	case term.KeyLeft:
-		m.handleGoUp()
-		return
-
+		m.handleBack()
 	case term.KeyEnter:
-		m.handleEnter()
-		return
-
+		if item, ok := m.selectedItem(); ok {
+			m.confirm(item.Path)
+		}
 	case term.KeyBackspace:
 		if m.Query != "" {
 			runes := []rune(m.Query)
-			m.Query = string(runes[:len(runes)-1])
-			m.Cursor = 0
-			m.Scroll = 0
-			m.rebuildItems()
+			m.setQuery(string(runes[:len(runes)-1]))
 			return
 		}
-		if m.Tab == TabBrowse {
-			m.handleGoUp()
-		}
-		return
-
-	case term.KeyDelete:
-		if m.Query != "" {
-			m.Query = ""
-			m.Cursor = 0
-			m.Scroll = 0
-			m.rebuildItems()
-		}
-		return
-
+		m.handleBack()
 	case term.KeyCtrlF:
 		m.toggleFavorite()
-		return
-
 	case term.KeyCtrlO:
 		m.toggleHidden()
-		return
-
+	case term.KeyCtrlT:
+		m.toggleFiles()
 	case term.KeyCtrlL:
 		m.toggleLanguage()
-		return
-
 	case term.KeyRune:
-		if ev.Rune >= 0x20 {
-			m.Query += string(ev.Rune)
-			m.Cursor = 0
-			m.Scroll = 0
-			m.rebuildItems()
+		switch {
+		case m.Query == "" && ev.Rune == '?':
+			m.ShowHelp = true
+		case m.Query == "" && ev.Rune == ' ':
+			// A leading space never starts a useful search.
+		case ev.Rune >= 0x20:
+			m.setQuery(m.Query + string(ev.Rune))
 		}
-		return
 	}
 }
 
+func (m *Model) setQuery(q string) {
+	m.Query = q
+	m.rebuild("")
+}
+
+func (m *Model) moveCursor(to, dir int) {
+	if len(m.Items) == 0 {
+		return
+	}
+	m.Cursor = m.nearestSelectable(to, dir)
+	m.ensureCursorVisible()
+}
+
 func (m *Model) selectedItem() (ListItem, bool) {
-	if len(m.Items) == 0 || m.Cursor < 0 || m.Cursor >= len(m.Items) {
+	if m.Cursor < 0 || m.Cursor >= len(m.Items) || !m.Items[m.Cursor].Selectable() {
 		return ListItem{}, false
 	}
 	return m.Items[m.Cursor], true
 }
 
-func (m *Model) handleDive() {
+func (m *Model) selectedPath() string {
+	item, _ := m.selectedItem()
+	return item.Path
+}
+
+// setRoot shows dir at the top of the tree.
+func (m *Model) setRoot(dir, selectPath string) {
+	m.Root = filepath.Clean(dir)
+	m.Tab = TabBrowse
+	m.Query = ""
+	m.ShowDrive = false
+	m.rebuild(selectPath)
+}
+
+// handleOpen expands the selected folder in place.
+func (m *Model) handleOpen() {
 	item, ok := m.selectedItem()
 	if !ok {
 		return
 	}
-	switch item.Kind {
-	case ItemCurrentDir:
-		return
-	case ItemParentDir:
-		m.handleGoUp()
-	case ItemSwitchDrive:
-		m.ShowDrive = true
-		m.Query = ""
-		m.Cursor = 0
-		m.Scroll = 0
-		m.rebuildItems()
-	default:
-		if item.Path == "" {
-			return
+	if m.searching() && isWithin(item.Path, m.Root) {
+		// Leave the search with the match revealed in the full tree.
+		for p := item.Path; !samePath(p, m.Root); {
+			parent, hasParent := fsnav.ParentDir(p)
+			if !hasParent {
+				break
+			}
+			m.open[pathKey(parent)] = true
+			p = parent
 		}
 		m.Query = ""
 		m.Tab = TabBrowse
-		m.loadDir(item.Path, "")
-		// Cursor is 0 ("Entrar nesta pasta") after diving deeper.
-	}
-}
-
-func (m *Model) handleGoUp() {
-	if m.ShowDrive {
-		m.ShowDrive = false
-		m.rebuildItems()
+		m.rebuild("")
+		m.selectPathOrAncestor(item.Path)
+		m.expand(item.Path)
 		return
 	}
-	parent, hasParent := fsnav.ParentDir(m.Cwd)
-	if !hasParent {
+	if m.searching() || m.ShowDrive || m.Tab == TabPlaces {
+		m.setRoot(item.Path, "")
+		return
+	}
+	if item.Open {
+		// Already open: step into the first child.
+		if next := m.Cursor + 1; next < len(m.Items) && m.Items[next].Selectable() &&
+			len(m.Items[next].Guides) > len(item.Guides) {
+			m.moveCursor(next, 1)
+		}
+		return
+	}
+	m.expand(item.Path)
+}
+
+func (m *Model) expand(path string) {
+	if samePath(path, m.Root) {
+		return
+	}
+	l := m.listDir(path)
+	if l.err != nil {
+		m.Toast = m.dirErrorMessage(l.err)
+		return
+	}
+	if len(l.entries) == 0 && (!m.Store.State.ShowFiles || m.listFiles(path).total == 0) {
+		m.Toast = m.Msg.ToastNoSubfolders
+		return
+	}
+	m.open[pathKey(path)] = true
+	m.rebuildKeepingView(path)
+}
+
+// rebuildKeepingView avoids the list jumping when a folder opens or closes.
+func (m *Model) rebuildKeepingView(path string) {
+	scroll := m.Scroll
+	m.rebuild(path)
+	m.Scroll = scroll
+	m.ensureCursorVisible()
+}
+
+// handleBack closes the selected folder, or walks one level up.
+func (m *Model) handleBack() {
+	switch {
+	case m.Query != "":
+		return
+	case m.ShowDrive:
 		m.Toast = m.Msg.ToastAtRoot
 		return
+	case m.Tab == TabPlaces:
+		m.Tab = TabBrowse
+		m.rebuild("")
+		return
 	}
-	prev := m.Cwd
-	m.Query = ""
-	m.Tab = TabBrowse
-	m.loadDir(parent, prev)
-}
 
-func (m *Model) handleEnter() {
 	item, ok := m.selectedItem()
 	if !ok {
 		return
 	}
-	switch item.Kind {
-	case ItemCurrentDir:
-		m.confirm(m.Cwd)
-	case ItemParentDir:
-		m.handleGoUp()
-	case ItemSwitchDrive:
-		m.ShowDrive = true
-		m.Query = ""
-		m.Cursor = 0
-		m.Scroll = 0
-		m.rebuildItems()
-	default:
-		if item.Path != "" {
-			m.confirm(item.Path)
+	if item.Kind != ItemRoot {
+		if item.Open {
+			delete(m.open, pathKey(item.Path))
+			m.rebuildKeepingView(item.Path)
+			return
 		}
+		if parent, hasParent := fsnav.ParentDir(item.Path); hasParent {
+			m.selectPath(parent)
+		}
+		return
 	}
+
+	parent, hasParent := fsnav.ParentDir(m.Root)
+	if hasParent {
+		old := m.Root
+		delete(m.open, pathKey(old))
+		m.setRoot(parent, old)
+		return
+	}
+	if len(m.Drives) > 1 {
+		m.ShowDrive = true
+		m.rebuild(m.Root)
+		return
+	}
+	m.Toast = m.Msg.ToastAtRoot
 }
 
 func (m *Model) confirm(path string) {
+	if path == "" {
+		return
+	}
 	m.ResultPath = filepath.Clean(path)
 	m.Confirmed = true
 	m.Done = true
 }
 
 func (m *Model) toggleFavorite() {
-	item, ok := m.selectedItem()
-	if !ok || item.Kind == ItemParentDir || item.Kind == ItemSwitchDrive || item.Path == "" {
+	target := m.selectedPath()
+	if target == "" {
 		m.Toast = m.Msg.ToastFavInvalid
 		return
 	}
-	target := item.Path
 	var added bool
 	m.saveErr = m.Store.Update(func(fresh *store.Store) { added = fresh.ToggleFavorite(target) })
+	format := m.Msg.ToastFavRemoved
 	if added {
-		m.Toast = fmt.Sprintf(m.Msg.ToastFavAdded, fsnav.BaseName(target))
-	} else {
-		m.Toast = fmt.Sprintf(m.Msg.ToastFavRemoved, fsnav.BaseName(target))
+		format = m.Msg.ToastFavAdded
 	}
-	m.rebuildItems()
+	m.Toast = fmt.Sprintf(format, printable(m.folderLabel(target)))
+	m.rebuildKeepingView(target)
 }
 
 func (m *Model) toggleHidden() {
+	selected := m.selectedPath()
 	next := !m.Store.State.ShowHidden
 	m.saveErr = m.Store.Update(func(fresh *store.Store) { fresh.SetShowHidden(next) })
-	m.previewCache = make(map[string]fsnav.DirPreview)
+	m.clearDirCaches()
+	m.Toast = m.Msg.ToastHiddenOff
 	if next {
 		m.Toast = m.Msg.ToastHiddenOn
-	} else {
-		m.Toast = m.Msg.ToastHiddenOff
 	}
-	m.loadDir(m.Cwd, "")
+	m.rebuildKeepingView("")
+	m.selectPathOrAncestor(selected)
+}
+
+func (m *Model) toggleFiles() {
+	selected := m.selectedPath()
+	next := !m.Store.State.ShowFiles
+	m.saveErr = m.Store.Update(func(fresh *store.Store) { fresh.SetShowFiles(next) })
+	m.Toast = m.Msg.ToastFilesOff
+	if next {
+		m.Toast = m.Msg.ToastFilesOn
+	}
+	m.rebuildKeepingView(selected)
 }
 
 func (m *Model) toggleLanguage() {
+	selected := m.selectedPath()
 	next := i18n.NextLang(m.Msg.LangCode)
 	m.Msg = i18n.Get(next)
 	m.saveErr = m.Store.Update(func(fresh *store.Store) { fresh.SetLanguage(next) })
 	m.refreshShortcuts()
 	m.Toast = m.Msg.ToastLangChanged
-	m.rebuildItems()
-}
-
-func (m *Model) getPreview(path string) fsnav.DirPreview {
-	key := pathKey(path)
-	if cached, ok := m.previewCache[key]; ok {
-		return cached
-	}
-	prev := fsnav.PreviewDir(path, m.Store.State.ShowHidden, m.listHeight())
-	m.previewCache[key] = prev
-	return prev
+	m.rebuildKeepingView(selected)
 }
 
 func (m *Model) dirErrorMessage(err error) string {
@@ -811,34 +991,31 @@ func (m *Model) dirErrorMessage(err error) string {
 	return fmt.Sprintf(m.Msg.GenericDirError, err.Error())
 }
 
-// listHeight calculates how many rows fit in the scrollable list pane.
-// Chrome: header (2) + search (1) + tabs (1) + divider (1) + toast/status (1) + footer (1) = 7 lines.
+// listHeight is the number of rows left for the tree.
+// Chrome: header, blank line, message line and footer.
 func (m *Model) listHeight() int {
-	h := m.Height - 7
-	if h < 4 {
-		return 4
-	}
-	return h
+	return max(m.Height-4, 1)
 }
 
 func (m *Model) ensureCursorVisible() {
-	vis := m.listHeight()
-	if m.Cursor < m.Scroll {
-		m.Scroll = m.Cursor
+	visible := m.listHeight()
+	top := m.Cursor
+	// Keep headings above the first selectable row reachable.
+	for top > 0 && !m.Items[top-1].Selectable() && m.Cursor-top+1 < visible {
+		top--
 	}
-	if m.Cursor >= m.Scroll+vis {
-		m.Scroll = m.Cursor - vis + 1
+	if top < m.Scroll {
+		m.Scroll = top
 	}
-	maxScroll := len(m.Items) - vis
-	if maxScroll < 0 {
-		maxScroll = 0
+	// Same for informative rows right below it, such as trailing files.
+	bottom := m.Cursor
+	for bottom+1 < len(m.Items) && !m.Items[bottom+1].Selectable() && bottom+1-m.Cursor < visible {
+		bottom++
 	}
-	if m.Scroll > maxScroll {
-		m.Scroll = maxScroll
+	if bottom >= m.Scroll+visible {
+		m.Scroll = bottom - visible + 1
 	}
-	if m.Scroll < 0 {
-		m.Scroll = 0
-	}
+	m.Scroll = max(min(m.Scroll, len(m.Items)-visible), 0)
 }
 
 func pathKey(p string) string {
@@ -851,4 +1028,16 @@ func pathKey(p string) string {
 
 func samePath(a, b string) bool {
 	return pathKey(a) == pathKey(b)
+}
+
+// isWithin reports whether path is root itself or lives somewhere below it.
+func isWithin(path, root string) bool {
+	p, r := pathKey(path), pathKey(root)
+	if p == r {
+		return true
+	}
+	if !strings.HasSuffix(r, string(filepath.Separator)) {
+		r += string(filepath.Separator)
+	}
+	return strings.HasPrefix(p, r)
 }
