@@ -19,7 +19,7 @@ import (
 
 // version is the fallback used by local builds. Release builds override it
 // with -ldflags "-X main.version=<tag without the leading v>".
-var version = "0.3.0"
+var version = "0.4.0"
 
 // Replaced in tests.
 var (
