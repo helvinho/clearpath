@@ -84,6 +84,14 @@ type Messages struct {
 	CLISetupNoProfile    string
 	CLIUninstallSuccess  string
 	CLIUninstallNone     string
+	CLIPurgeIntro        string
+	CLIPurgeConfirm      string
+	CLIPurgeCanceled     string
+	CLIPurgeWithShell    string
+	CLIPurgeDataDone     string
+	CLIPurgeBinaryDone   string
+	CLIPurgeBinaryManual string
+	CLIPurgePathKept     string
 	CLIStatusHeader      string
 	CLIStatusBinary      string
 	CLIStatusConfig      string
@@ -191,6 +199,14 @@ var ptMessages = Messages{
 	CLISetupNoProfile:    "Nenhum perfil de shell compatível foi encontrado automaticamente.",
 	CLIUninstallSuccess:  "Integração removida de:",
 	CLIUninstallNone:     "Nenhuma integração do Clear Path foi encontrada para remover.",
+	CLIPurgeIntro:        "Isto remove a integração com o cd e apaga de vez seus favoritos, recentes e preferências:",
+	CLIPurgeConfirm:      "Continuar? [s/N]",
+	CLIPurgeCanceled:     "Cancelado. Nada foi removido.",
+	CLIPurgeWithShell:    "Use --purge sem --shell: ele remove o Clear Path de todos os shells.",
+	CLIPurgeDataDone:     "Favoritos, recentes, preferências e cache apagados.",
+	CLIPurgeBinaryDone:   "Programa apagado: %s",
+	CLIPurgeBinaryManual: "Para terminar, apague o programa manualmente: %s",
+	CLIPurgePathKept:     "%s continua no seu PATH, porque outros programas podem usar essa pasta.",
 	CLIStatusHeader:      "Status do Clear Path",
 	CLIStatusBinary:      "Binário",
 	CLIStatusConfig:      "Configuração",
@@ -220,6 +236,7 @@ var ptMessages = Messages{
 	CLIHelpCommands: []string{
 		"  setup [--shell zsh|bash|powershell|cmd]      Instala no comando cd",
 		"  uninstall [--shell zsh|bash|powershell|cmd]  Remove a integração do cd",
+		"  uninstall --purge [--yes]                    Remove tudo, inclusive favoritos e o programa",
 		"  update [--check]                             Atualiza para a última release",
 		"  status                                       Mostra status e perfis",
 		"  init <zsh|bash|powershell|cmd>               Imprime o script de shell",
@@ -317,6 +334,14 @@ var enMessages = Messages{
 	CLISetupNoProfile:    "No compatible shell profile was detected automatically.",
 	CLIUninstallSuccess:  "Integration removed from:",
 	CLIUninstallNone:     "No Clear Path integration was found to remove.",
+	CLIPurgeIntro:        "This removes the cd integration and permanently deletes your favorites, recents and preferences:",
+	CLIPurgeConfirm:      "Continue? [y/N]",
+	CLIPurgeCanceled:     "Canceled. Nothing was removed.",
+	CLIPurgeWithShell:    "Use --purge without --shell: it removes Clear Path from every shell.",
+	CLIPurgeDataDone:     "Favorites, recents, preferences and cache deleted.",
+	CLIPurgeBinaryDone:   "Program deleted: %s",
+	CLIPurgeBinaryManual: "To finish, delete the program manually: %s",
+	CLIPurgePathKept:     "%s stays in your PATH, because other programs may use that folder.",
 	CLIStatusHeader:      "Clear Path Status",
 	CLIStatusBinary:      "Binary",
 	CLIStatusConfig:      "Config",
@@ -346,6 +371,7 @@ var enMessages = Messages{
 	CLIHelpCommands: []string{
 		"  setup [--shell zsh|bash|powershell|cmd]      Embeds Clear Path into cd",
 		"  uninstall [--shell zsh|bash|powershell|cmd]  Removes the cd integration",
+		"  uninstall --purge [--yes]                    Removes everything, including favorites and the program",
 		"  update [--check]                             Updates to the latest release",
 		"  status                                       Shows status and shell profiles",
 		"  init <zsh|bash|powershell|cmd>               Prints the shell integration script",

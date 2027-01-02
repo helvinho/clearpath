@@ -172,6 +172,7 @@ clearpath config lang <en|pt>                          # Set default UI language
 clearpath config hidden <on|off>                       # Show hidden folders by default
 clearpath init <zsh|bash|powershell|cmd>               # Print the shell integration script
 clearpath uninstall [--shell zsh|bash|powershell|cmd]  # Cleanly remove integration from cd
+clearpath uninstall --purge [--yes]                    # Remove everything, including favorites and the program
 ```
 
 ---
@@ -185,6 +186,14 @@ clearpath uninstall
 ```
 
 This removes **only** the marked block (`# >>> clearpath initialize >>> ... # <<< clearpath initialize <<<`) from your shell profile without touching any other settings.
+
+To also delete your favorites, recents, preferences and the program itself:
+
+```bash
+clearpath uninstall --purge
+```
+
+It lists what will be deleted and asks first (`--yes` skips the question). Only files created by Clear Path are deleted, and your `PATH` is left alone because other programs may use the same folder. On Windows, it prints the path of the program for you to delete.
 
 ---
 

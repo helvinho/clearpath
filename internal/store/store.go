@@ -90,6 +90,44 @@ func (s *Store) Dir() string {
 	return filepath.Dir(s.path)
 }
 
+// Purge deletes the files Clear Path created in its configuration folder, and
+// the folder itself when nothing else is left in it. Anything Clear Path did
+// not create stays, since CLEARPATH_CONFIG_DIR can point to any folder.
+func (s *Store) Purge() error {
+	dir := s.Dir()
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	var errs []error
+	for _, entry := range entries {
+		if !entry.IsDir() && isOwnFile(entry.Name()) {
+			errs = append(errs, os.Remove(filepath.Join(dir, entry.Name())))
+		}
+	}
+	if err := errors.Join(errs...); err != nil {
+		return err
+	}
+	_ = os.Remove(dir) // fails, as intended, when other files remain
+	return nil
+}
+
+func isOwnFile(name string) bool {
+	switch name {
+	case stateFileName, stateFileName + ".lock", "index-cache.json":
+		return true
+	}
+	for _, pattern := range []string{"state-*.tmp", "index-cache-*.tmp"} {
+		if ok, _ := filepath.Match(pattern, name); ok {
+			return true
+		}
+	}
+	return false
+}
+
 // Update reloads the persisted state under an exclusive file lock, applies
 // mutate to that fresh copy, saves it atomically, and publishes the result to s.
 // Read-modify-write cycles that go through Update are serialized across

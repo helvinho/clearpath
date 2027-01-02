@@ -172,6 +172,7 @@ clearpath config lang <en|pt>                          # Definir idioma predeter
 clearpath config hidden <on|off>                       # Mostrar carpetas ocultas por defecto
 clearpath init <zsh|bash|powershell|cmd>               # Imprimir el script de integración
 clearpath uninstall [--shell zsh|bash|powershell|cmd]  # Desinstalar limpiamente de cd
+clearpath uninstall --purge [--yes]                    # Elimina todo, incluidos favoritos y el programa
 ```
 
 ---
@@ -185,6 +186,14 @@ clearpath uninstall
 ```
 
 Esto elimina **únicamente** el bloque `# >>> clearpath initialize >>> ... # <<< clearpath initialize <<<` de tu perfil sin tocar ninguna otra configuración.
+
+Para borrar también favoritos, recientes, preferencias y el propio programa:
+
+```bash
+clearpath uninstall --purge
+```
+
+Muestra lo que se va a borrar y pregunta antes (`--yes` omite la pregunta). Solo borra archivos creados por Clear Path y no toca tu `PATH`, porque otros programas pueden usar la misma carpeta. En Windows, muestra la ruta del programa para que lo borres.
 
 ---
 

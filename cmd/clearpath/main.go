@@ -1,11 +1,13 @@
 package main
 
 import (
+	"bufio"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"github.com/helvinho/clearpath/internal/i18n"
@@ -18,6 +20,12 @@ import (
 // version is the fallback used by local builds. Release builds override it
 // with -ldflags "-X main.version=<tag without the leading v>".
 var version = "0.3.0"
+
+// Replaced in tests.
+var (
+	stdin          io.Reader = os.Stdin
+	executablePath           = os.Executable
+)
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
@@ -49,7 +57,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		case "setup":
 			return cmdSetup(args[1:], msg, stdout, stderr)
 		case "uninstall":
-			return cmdUninstall(args[1:], msg, stdout, stderr)
+			return cmdUninstall(args[1:], st, msg, stdout, stderr)
 		case "status":
 			return cmdStatus(st, msg, stdout)
 		case "init":
@@ -197,11 +205,44 @@ func cmdSetup(args []string, msg i18n.Messages, stdout, stderr io.Writer) int {
 	return 0
 }
 
-func cmdUninstall(args []string, msg i18n.Messages, stdout, stderr io.Writer) int {
+func cmdUninstall(args []string, st *store.Store, msg i18n.Messages, stdout, stderr io.Writer) int {
+	var purge, assumeYes bool
+	for i := 0; i < len(args); i++ {
+		switch arg := args[i]; {
+		case arg == "--purge":
+			purge = true
+		case arg == "--yes" || arg == "-y":
+			assumeYes = true
+		case arg == "--shell" && i+1 < len(args):
+			i++
+		case strings.HasPrefix(arg, "--shell="):
+		default:
+			fmt.Fprintf(stderr, msg.CLIErrUnknownCmd+"\n", arg)
+			return 2
+		}
+	}
 	shellName := parseShellFlag(args)
 	if shellName != "" && !shell.IsValidShell(shellName) {
 		fmt.Fprintf(stderr, msg.CLIErrInvalidShell+"\n", shellName)
 		return 2
+	}
+	if purge && shellName != "" {
+		fmt.Fprintln(stderr, msg.CLIPurgeWithShell)
+		return 2
+	}
+
+	exe := ""
+	if purge {
+		exe, _ = executablePath()
+		fmt.Fprintln(stdout, msg.CLIPurgeIntro)
+		fmt.Fprintf(stdout, "  • %s\n", st.Dir())
+		if canDeleteBinary(exe) {
+			fmt.Fprintf(stdout, "  • %s\n", exe)
+		}
+		if !assumeYes && !confirm(msg.CLIPurgeConfirm, stdout) {
+			fmt.Fprintln(stdout, msg.CLIPurgeCanceled)
+			return 1
+		}
 	}
 
 	removed, err := shell.Uninstall(shell.Options{Shell: shellName})
@@ -211,13 +252,48 @@ func cmdUninstall(args []string, msg i18n.Messages, stdout, stderr io.Writer) in
 	}
 	if len(removed) == 0 {
 		fmt.Fprintln(stdout, msg.CLIUninstallNone)
+	} else {
+		fmt.Fprintln(stdout, msg.CLIUninstallSuccess)
+		for _, p := range removed {
+			fmt.Fprintf(stdout, "  • %s (%s)\n", p.Path, p.Shell)
+		}
+	}
+	if !purge {
 		return 0
 	}
-	fmt.Fprintln(stdout, msg.CLIUninstallSuccess)
-	for _, p := range removed {
-		fmt.Fprintf(stdout, "  • %s (%s)\n", p.Path, p.Shell)
+
+	if err := st.Purge(); err != nil {
+		fmt.Fprintf(stderr, "%v\n", err)
+		return 1
 	}
+	fmt.Fprintln(stdout, msg.CLIPurgeDataDone)
+	if !canDeleteBinary(exe) {
+		fmt.Fprintf(stdout, msg.CLIPurgeBinaryManual+"\n", exe)
+		return 0
+	}
+	if err := os.Remove(exe); err != nil {
+		fmt.Fprintf(stderr, "%v\n", err)
+		return 1
+	}
+	fmt.Fprintf(stdout, msg.CLIPurgeBinaryDone+"\n", exe)
+	fmt.Fprintf(stdout, msg.CLIPurgePathKept+"\n", filepath.Dir(exe))
 	return 0
+}
+
+// canDeleteBinary is false on Windows, which locks running programs, and for
+// executables that do not carry Clear Path's name (such as "go run" builds).
+func canDeleteBinary(exe string) bool {
+	return runtime.GOOS != "windows" && filepath.Base(exe) == "clearpath"
+}
+
+func confirm(question string, stdout io.Writer) bool {
+	fmt.Fprint(stdout, question+" ")
+	answer, _ := bufio.NewReader(stdin).ReadString('\n')
+	switch strings.ToLower(strings.TrimSpace(answer)) {
+	case "y", "yes", "s", "sim":
+		return true
+	}
+	return false
 }
 
 func cmdStatus(st *store.Store, msg i18n.Messages, stdout io.Writer) int {
