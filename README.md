@@ -152,7 +152,7 @@ On Windows, press `←` at a drive root (`C:\`) to list the available drives.
 
 ## Fast Search & Privacy by Design
 
-- **Fast recursive search:** Uses a capped breadth-first scan (up to 4 levels deep from the current folder and 3 levels inside shortcuts, capped at 4,000 folders). The index is cached in `index-cache.json` and reused while the scanned folders' modification times are unchanged, so new, renamed, or removed folders show up immediately. Only folder names are read, and noisy directories (`node_modules`, `.git`, caches, `.venv`, `Library`/`AppData` directly under your home, and Go `vendor` trees) are skipped automatically.
+- **Fast recursive search:** Uses a capped breadth-first scan (up to 4 levels deep from the current folder and 3 levels inside shortcuts, capped at 4,000 folders). The index is cached in `index-cache.json` and reused while the scanned folders' modification times are unchanged, so new, renamed, or removed folders show up immediately. Search reads only folder names (`Ctrl+T` also lists file names; file contents are never read), and noisy directories (`node_modules`, `.git`, caches, `.venv`, `Library`/`AppData` directly under your home, and Go `vendor` trees) are skipped automatically.
 - **100% offline by default:** Clear Path has **zero telemetry**, **zero analytics**, and **zero background network calls**. The only command that ever touches the network is an explicit `clearpath update`.
 - **Zero third-party Go dependencies:** Only the Go standard library is used, making the entire codebase easy to audit.
 - **Local storage only:** Preferences, favorites, up to 30 recent folders, and the folder-name search cache (`index-cache.json`) are saved locally in:

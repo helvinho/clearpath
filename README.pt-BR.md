@@ -152,10 +152,10 @@ No Windows, aperte `←` na raiz de um disco (`C:\`) para ver os discos disponí
 
 ## Busca rápida e privacidade por padrão
 
-- **Busca recursiva veloz:** usa busca em largura (BFS) com limite seguro (até 4 níveis na pasta atual e 3 níveis nos atalhos, teto de 4.000 pastas). O índice fica em cache no arquivo `index-cache.json` e é reaproveitado enquanto a data de modificação das pastas verificadas não mudar — pastas novas, renomeadas ou removidas aparecem na hora. Lê apenas nomes de pastas e pula automaticamente diretórios pesados (`node_modules`, `.git`, caches, `.venv`, `Library`/`AppData` diretamente na sua pasta pessoal e árvores `vendor` do Go).
+- **Busca recursiva veloz:** usa busca em largura (BFS) com limite seguro (até 4 níveis na pasta atual e 3 níveis nos atalhos, teto de 4.000 pastas). O índice fica em cache no arquivo `index-cache.json` e é reaproveitado enquanto a data de modificação das pastas verificadas não mudar — pastas novas, renomeadas ou removidas aparecem na hora. A busca lê apenas nomes de pastas (`Ctrl+T` também lista nomes de arquivos; o conteúdo deles nunca é lido) e pula automaticamente diretórios pesados (`node_modules`, `.git`, caches, `.venv`, `Library`/`AppData` diretamente na sua pasta pessoal e árvores `vendor` do Go).
 - **100% offline por padrão:** **zero telemetria**, **zero analytics** e **zero chamadas de rede em segundo plano**. O único comando que acessa a internet é o `clearpath update`, e só quando você executa.
 - **Zero dependências externas em Go:** usa somente a biblioteca padrão oficial do Go, facilitando auditoria completa do código.
-- **Armazenamento 100% local:** idioma, preferência de ocultas, favoritos, até 30 pastas recentes e o cache de nomes de pastas (`index-cache.json`) ficam em:
+- **Armazenamento 100% local:** idioma, preferências de ocultas e de arquivos, favoritos, até 30 pastas recentes e o cache de nomes de pastas (`index-cache.json`) ficam em:
   - **macOS:** `~/Library/Application Support/clearpath/state.json`
   - **Windows:** `%AppData%\clearpath\state.json`
   - **Linux:** `~/.config/clearpath/state.json`
