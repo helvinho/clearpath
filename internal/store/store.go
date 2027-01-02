@@ -29,6 +29,7 @@ type RecentEntry struct {
 type State struct {
 	Language   string        `json:"language"`
 	ShowHidden bool          `json:"show_hidden"`
+	ShowFiles  bool          `json:"show_files"`
 	Favorites  []string      `json:"favorites"`
 	Recents    []RecentEntry `json:"recents"`
 }
@@ -271,6 +272,11 @@ func (s *Store) RecordVisit(path string) {
 // SetLanguage updates the persisted language.
 func (s *Store) SetLanguage(lang string) {
 	s.State.Language = i18n.NormalizeLang(lang)
+}
+
+// SetShowFiles updates whether files are listed inside open folders.
+func (s *Store) SetShowFiles(show bool) {
+	s.State.ShowFiles = show
 }
 
 // SetShowHidden updates whether hidden folders are displayed.

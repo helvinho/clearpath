@@ -27,27 +27,26 @@ cd
 
 And **Clear Path** opens right inside your `cd` command with:
 
-- **Arrow-key navigation** and a live **side-by-side folder preview**
+- **Folder tree** you open and close with the arrow keys, without leaving where you are
 - **Instant recursive subfolder search** (finds folders inside `Documents`, `Desktop`, `Downloads`, `Projects`, etc. even when you're in a different directory)
 - **Accent-insensitive fuzzy matching** (`musica` matches `Músicas`, `area` matches `Área de Trabalho`)
 - **Built-in shortcuts, favorites (`★`), and recents**
 - **Bilingual UI** (`PT-BR` and `EN`; follows your system language on first run and switches anytime with `Ctrl+L`)
 
 ```text
-▸ Clear Path · Easy folder navigation                                    [EN]
-~ › Projects
-Search: █ type any folder name...
- Folders here (5) · Shortcuts & Favorites (6) · Recents (3)
-─────────────────────────────────────────────────────────────────────────────
-  ✓ Enter this folder (Projects)       │ Folder preview
-▸ ● clearpath                          │ ~ › Projects › clearpath
-  ● websites                           │ 4 folder(s) · 3 file(s)
-  ★ studies                            │ ● cmd
-  ● work-docs                          │ ● internal
-  ↩ .. (Go up one folder)              │ ● scripts
-                                       │ · go.mod
-─────────────────────────────────────────────────────────────────────────────
-↑↓ move · → open · ← back · Enter enter · Tab tabs · Ctrl+F favorite · Esc quit
+~/Projects/clearpath/internal                       type to search
+
+Projects
+├─ ▾ clearpath
+│  ├─ ▸ cmd
+│  ├─ ▾ internal
+│  │  ├─ search
+│  │  └─ tui
+│  └─ scripts
+├─ studies ★
+└─ ▸ websites
+
+Enter enter   → open   ← back   Tab favorites   ? more keys
 ```
 
 ---
@@ -134,18 +133,20 @@ Updates download strictly from [GitHub Releases](https://github.com/helvinho/cle
 | `↑` / `↓` | Move selection (`PageUp` / `PageDown` / `Home` / `End` supported) |
 | Type anything | Instant fuzzy search across subfolders, shortcuts, favorites, and recents |
 | `Enter` | **Jump straight into** the selected folder and exit back to your terminal |
-| `→` | Peek / open inside a folder without leaving the browser |
-| `←` (or `Backspace` when search is empty) | Go back up to the parent folder |
-| `Tab` / `Shift+Tab` | Switch between **Folders here**, **Shortcuts & Favorites**, and **Recents** |
+| `→` | Open the folder in the tree, without leaving the browser |
+| `←` (or `Backspace` when search is empty) | Close the folder, or go up one level |
+| `Tab` | Switch between the **folder tree** and **Favorites, Recents & Shortcuts** |
 | `Ctrl+F` | Add or remove folder from **Favorites** (`★`) |
+| `Ctrl+T` | Show or hide files inside the tree |
 | `Ctrl+O` | Show or hide hidden folders (`.git`, `.config`, etc.) |
 | `Ctrl+L` | Toggle UI language between **English (EN)** and **Portuguese (PT-BR)** |
 | `Ctrl+U` | Clear the search box |
+| `?` | Show every shortcut |
 | `Ctrl+Z` | Suspend Clear Path back to the shell; run `fg` to resume (macOS/Linux) |
 | `Esc` | Clear search (or exit without changing directory) |
 | `Ctrl+C` | Exit immediately |
 
-On Windows, reaching a drive root (`C:\`) displays **⊞ Switch drive (C:, D:, ...)** to jump between disks easily.
+On Windows, press `←` at a drive root (`C:\`) to list the available drives.
 
 ---
 

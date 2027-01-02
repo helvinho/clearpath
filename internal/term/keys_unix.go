@@ -204,6 +204,8 @@ func parseKeySequence(buf []byte, flush bool) (KeyEvent, int, bool) {
 		return KeyEvent{Type: KeyCtrlL}, 1, false
 	case 0x0f:
 		return KeyEvent{Type: KeyCtrlO}, 1, false
+	case 0x14:
+		return KeyEvent{Type: KeyCtrlT}, 1, false
 	case 0x15:
 		return KeyEvent{Type: KeyCtrlU}, 1, false
 	case 0x1a:

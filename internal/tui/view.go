@@ -3,391 +3,279 @@ package tui
 import (
 	"fmt"
 	"strings"
+	"unicode"
 
 	"github.com/helvinho/clearpath/internal/fsnav"
+	"github.com/helvinho/clearpath/internal/search"
 	"github.com/helvinho/clearpath/internal/term"
 )
 
 const (
-	ansiReset   = "\x1b[0m"
-	ansiBold    = "\x1b[1m"
-	ansiDim     = "\x1b[2m"
-	ansiCyan    = "\x1b[38;5;45m"
-	ansiTeal    = "\x1b[38;5;51m"
-	ansiGreen   = "\x1b[38;5;114m"
-	ansiAmber   = "\x1b[38;5;220m"
-	ansiRed     = "\x1b[38;5;203m"
-	ansiGray    = "\x1b[38;5;245m"
-	ansiBorder  = "\x1b[38;5;240m"
-	ansiSelBg   = "\x1b[48;5;24m\x1b[1;97m"
-	ansiTabAct  = "\x1b[48;5;31m\x1b[1;97m"
-	ansiBadgeBg = "\x1b[48;5;238m\x1b[38;5;252m"
-	ansiHideBg  = "\x1b[48;5;130m\x1b[1;97m"
+	ansiReset  = "\x1b[0m"
+	ansiBold   = "\x1b[1m"
+	ansiAccent = "\x1b[38;5;45m"
+	ansiAmber  = "\x1b[38;5;220m"
+	ansiRed    = "\x1b[38;5;203m"
+	ansiGray   = "\x1b[38;5;245m"
+	ansiGuide  = "\x1b[38;5;240m"
+	ansiSelBg  = "\x1b[48;5;24m\x1b[1;97m"
 )
 
 func (m *Model) style(code, text string) string {
-	if m.NoColor || code == "" {
+	if m.NoColor || code == "" || text == "" {
 		return text
 	}
 	return code + text + ansiReset
 }
 
+// printable replaces control characters, so a file or folder name can never
+// send escape sequences to the terminal.
+func printable(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return '?'
+		}
+		return r
+	}, s)
+}
+
 // View renders the entire screen using \r\n line endings for raw terminal compatibility.
 func (m *Model) View() string {
-	w := m.Width
-	if w < 30 {
-		w = 30
-	}
+	// One column of margin on each side.
+	w := max(m.Width-2, 20)
 
-	var lines []string
-	lines = append(lines, m.renderHeader(w))
-	lines = append(lines, m.renderBreadcrumb(w))
-	lines = append(lines, m.renderSearch(w))
-	lines = append(lines, m.renderTabs(w))
-	lines = append(lines, m.style(ansiBorder, strings.Repeat("─", w)))
-
-	bodyLines := m.renderBody(w, m.listHeight())
-	lines = append(lines, bodyLines...)
-
-	lines = append(lines, m.renderStatusLine(w))
-	lines = append(lines, m.renderFooter(w))
-
+	lines := make([]string, 0, m.Height)
+	lines = append(lines, " "+m.renderHeader(w), "")
+	lines = append(lines, m.renderBody(w, m.listHeight())...)
+	lines = append(lines, " "+m.renderMessage(w), " "+m.renderFooter(w))
 	return strings.Join(lines, "\r\n")
 }
 
 func (m *Model) renderHeader(w int) string {
-	title := m.style(ansiBold+ansiTeal, "▸ Clear Path")
-	tagline := m.style(ansiGray, " · "+m.Msg.AppTagline)
-
-	var badges []string
-	if m.Store.State.ShowHidden {
-		badges = append(badges, m.style(ansiHideBg, " "+m.Msg.HiddenBadge+" "))
-	}
-	langBadge := strings.ToUpper(m.Msg.LangCode)
-	badges = append(badges, m.style(ansiBadgeBg, " "+langBadge+" "))
-	right := strings.Join(badges, " ")
-
-	left := title + tagline
-	rightW := DisplayWidth(right)
-	availLeft := w - rightW - 1
-	if availLeft < 10 {
-		left = title
-		availLeft = w - rightW - 1
-	}
-	if DisplayWidth(left) > availLeft && availLeft > 0 {
-		left = m.style(ansiBold+ansiTeal, Truncate(StripANSI(left), availLeft))
-	}
-	gap := w - DisplayWidth(left) - rightW
-	if gap < 1 {
-		gap = 1
-	}
-	return left + strings.Repeat(" ", gap) + right
-}
-
-func (m *Model) renderBreadcrumb(w int) string {
-	crumb := fsnav.FormatBreadcrumb(m.Cwd, m.HomeDir, w)
-	if m.ShowDrive {
-		crumb = m.Msg.DrivesHeader
-	}
-	return m.style(ansiCyan, PadRight(Truncate(crumb, w), w))
-}
-
-func (m *Model) renderSearch(w int) string {
-	prefix := m.style(ansiBold+ansiTeal, m.Msg.SearchLabel) + " "
-	prefixW := DisplayWidth(prefix)
-	avail := w - prefixW - 1
-	if avail < 6 {
-		avail = 6
-	}
-
-	if m.Query == "" {
-		cursor := m.style(ansiCyan, "█")
-		hint := m.style(ansiGray, Truncate(" "+m.Msg.SearchHint, avail))
-		return PadRight(prefix+cursor+hint, w)
-	}
-	q := Truncate(m.Query, avail)
-	cursor := m.style(ansiTeal, "█")
-	return PadRight(prefix+m.style(ansiBold, q)+cursor, w)
-}
-
-func (m *Model) renderTabs(w int) string {
-	if strings.TrimSpace(m.Query) != "" {
-		label := fmt.Sprintf(" %s (%d) ", m.Msg.ResultsFor, len(m.Items))
-		return PadRight(m.style(ansiTabAct, Truncate(label, w)), w)
-	}
-
-	tabs := []struct {
-		tab   Tab
-		label string
-	}{
-		{TabBrowse, fmt.Sprintf("%s (%d)", m.Msg.TabBrowse, len(m.Entries))},
-		{TabShortcuts, fmt.Sprintf("%s (%d)", m.Msg.TabShortcuts, len(m.buildShortcutItems()))},
-		{TabRecents, fmt.Sprintf("%s (%d)", m.Msg.TabRecents, len(m.Store.State.Recents))},
-	}
-
-	var parts []string
-	for _, t := range tabs {
-		text := " " + t.label + " "
-		if t.tab == m.Tab {
-			parts = append(parts, m.style(ansiTabAct, text))
-		} else {
-			parts = append(parts, m.style(ansiGray, text))
+	if m.Query != "" {
+		count := ""
+		if m.searching() {
+			count = fmt.Sprintf(m.Msg.SearchCount, m.matchCount)
+			if m.matchCount == 1 {
+				count = m.Msg.SearchCountOne
+			}
 		}
+		avail := w - DisplayWidth(m.Msg.SearchLabel) - DisplayWidth(count) - 4
+		left := m.style(ansiBold+ansiAccent, m.Msg.SearchLabel) + " " +
+			m.style(ansiBold, truncateLeft(printable(m.Query), avail)) + m.style(ansiAccent, "█")
+		return joinEnds(left, m.style(ansiGray, count), w)
 	}
-	line := strings.Join(parts, m.style(ansiBorder, "·"))
-	if DisplayWidth(line) > w {
-		plain := StripANSI(line)
-		return Truncate(plain, w)
+
+	right := m.Msg.SearchHint
+	if m.Store.State.ShowHidden {
+		right = m.Msg.HiddenBadge + " · " + right
 	}
-	return PadRight(line, w)
+	path := m.selectedPath()
+	if path == "" {
+		path = m.Root
+	}
+	avail := w - DisplayWidth(right) - 2
+	if avail < 16 {
+		right, avail = "", w
+	}
+	left := truncateLeft(printable(fsnav.DisplayPath(path, m.HomeDir)), avail)
+	return joinEnds(m.style(ansiBold+ansiAccent, left), m.style(ansiGray, right), w)
+}
+
+func joinEnds(left, right string, w int) string {
+	return PadRight(left, w-DisplayWidth(right)) + right
+}
+
+// truncateLeft keeps the end of s, which is the useful part of a path.
+func truncateLeft(s string, maxCols int) string {
+	if DisplayWidth(s) <= maxCols {
+		return s
+	}
+	runes := []rune(s)
+	for len(runes) > 0 && DisplayWidth(string(runes)) > maxCols-1 {
+		runes = runes[1:]
+	}
+	return "…" + string(runes)
 }
 
 func (m *Model) renderBody(w, h int) []string {
-	split := w >= 76
-	if !split {
-		return m.renderListColumn(w, h)
-	}
-	leftW := (w * 56) / 100
-	if leftW < 34 {
-		leftW = 34
-	}
-	rightW := w - leftW - 3 // " │ "
-	if rightW < 24 {
-		return m.renderListColumn(w, h)
-	}
-
-	left := m.renderListColumn(leftW, h)
-	right := m.renderPreviewColumn(rightW, h)
-	sep := m.style(ansiBorder, " │ ")
-
-	out := make([]string, h)
-	for i := 0; i < h; i++ {
-		out[i] = PadRight(left[i], leftW) + sep + PadRight(right[i], rightW)
-	}
-	return out
-}
-
-func (m *Model) renderListColumn(w, h int) []string {
 	lines := make([]string, 0, h)
-
-	if len(m.Items) == 0 {
-		msg := m.emptyStateMessage()
-		lines = append(lines, m.style(ansiGray, PadRight(Truncate(msg, w), w)))
-	} else {
-		end := m.Scroll + h
-		if end > len(m.Items) {
-			end = len(m.Items)
+	switch {
+	case m.ShowHelp:
+		for _, k := range m.Msg.HelpKeys {
+			lines = append(lines, " "+m.style(ansiBold, PadRight(k[0], 9))+m.style(ansiGray, Truncate(k[1], w-9)))
 		}
+	case len(m.Items) == 0:
+		msg := fmt.Sprintf(m.Msg.EmptySearch, printable(strings.TrimSpace(m.Query)))
+		lines = append(lines, " "+m.style(ansiGray, Truncate(msg, w)))
+	default:
+		end := min(m.Scroll+h, len(m.Items))
 		for i := m.Scroll; i < end; i++ {
-			lines = append(lines, m.renderItemRow(m.Items[i], i == m.Cursor, w))
+			lines = append(lines, m.renderRow(m.Items[i], i == m.Cursor, w))
+		}
+		if note, color := m.rootNote(); note != "" {
+			lines = append(lines, " "+m.style(color, Truncate(note, w)))
 		}
 	}
-
-	if m.DirErr != nil && m.Tab == TabBrowse && strings.TrimSpace(m.Query) == "" && len(lines) < h {
-		errText := m.dirErrorMessage(m.DirErr)
-		lines = append(lines, m.style(ansiRed, PadRight(Truncate("! "+errText, w), w)))
-	}
-
 	for len(lines) < h {
-		lines = append(lines, strings.Repeat(" ", w))
+		lines = append(lines, "")
 	}
 	return lines[:h]
 }
 
-func (m *Model) emptyStateMessage() string {
-	if q := strings.TrimSpace(m.Query); q != "" {
-		return fmt.Sprintf(m.Msg.EmptySearch, q)
+// rootNote explains why the tree has nothing below the current folder.
+func (m *Model) rootNote() (note, color string) {
+	if len(m.Items) != 1 || m.Items[0].Kind != ItemRoot || m.searching() {
+		return "", ""
 	}
-	switch m.Tab {
-	case TabShortcuts:
-		return m.Msg.EmptyShortcuts
-	case TabRecents:
-		return m.Msg.EmptyRecents
-	default:
-		if m.DirErr != nil {
-			return m.dirErrorMessage(m.DirErr)
-		}
-		return m.Msg.EmptyFolder
+	if err := m.listDir(m.Root).err; err != nil {
+		return m.dirErrorMessage(err), ansiRed
 	}
+	return m.Msg.EmptyFolder, ansiGray
 }
 
-func (m *Model) renderItemRow(item ListItem, selected bool, w int) string {
-	prefix := "  "
-	if selected {
-		prefix = "▸ "
+func (m *Model) renderRow(item ListItem, selected bool, w int) string {
+	if item.Kind == ItemHeading {
+		return " " + m.style(ansiGray, Truncate(item.Label, w))
 	}
 
-	icon := "· "
-	iconColor := ansiCyan
+	// Very deep folders keep the branches closest to the name.
+	guides := []rune(item.Guides)
+	if limit := max(w-20, 3); len(guides) > limit {
+		guides = guides[len(guides)-limit:]
+	}
+	avail := w - len(guides)
+
+	marker := ""
 	switch item.Kind {
-	case ItemCurrentDir:
-		icon = "✓ "
-		iconColor = ansiGreen
-	case ItemParentDir:
-		icon = "↩ "
-		iconColor = ansiAmber
-	case ItemSwitchDrive, ItemDrive:
-		icon = "⊞ "
-		iconColor = ansiAmber
-	case ItemRecent:
-		icon = "↺ "
-		iconColor = ansiGray
-	default:
-		if item.Favorite {
-			icon = "★ "
-			iconColor = ansiAmber
-		} else if item.Hidden {
-			icon = "· "
-			iconColor = ansiGray
-		} else {
-			icon = "● "
-			iconColor = ansiCyan
+	case ItemFolder, ItemContext:
+		if item.Guides == "" {
+			break
 		}
+		if item.Open {
+			marker = "▾ "
+		} else if m.hasSubdirs(item.Path) || (m.Store.State.ShowFiles && !m.searching() && m.listFiles(item.Path).total > 0) {
+			marker = "▸ "
+		}
+	case ItemDrive, ItemShortcut, ItemFavorite, ItemRecent:
+		marker = "  "
+	}
+	star := ""
+	if item.Favorite && item.Kind != ItemFavorite {
+		star = " ★"
 	}
 
-	tag := ""
-	showTag := strings.TrimSpace(m.Query) != "" || m.Tab == TabShortcuts || m.Tab == TabRecents
-	if showTag && item.Sublabel != "" && w >= 38 {
-		tag = " " + item.Sublabel
+	label := Truncate(printable(item.Label), max(avail-DisplayWidth(marker)-DisplayWidth(star), 1))
+	used := DisplayWidth(marker) + DisplayWidth(label) + DisplayWidth(star)
+	sub := ""
+	if room := avail - used - 2; item.Sublabel != "" && room >= 8 {
+		sub = truncateLeft(printable(item.Sublabel), room)
 	}
+	gap := strings.Repeat(" ", max(avail-used-DisplayWidth(sub), 0))
 
-	tagW := DisplayWidth(tag)
-	labelAvail := w - DisplayWidth(prefix) - DisplayWidth(icon) - tagW
-	if labelAvail < 6 {
-		tag = ""
-		tagW = 0
-		labelAvail = w - DisplayWidth(prefix) - DisplayWidth(icon)
-	}
-	label := Truncate(item.Label, labelAvail)
-	pad := w - DisplayWidth(prefix) - DisplayWidth(icon) - DisplayWidth(label) - tagW
-	if pad < 0 {
-		pad = 0
-	}
-
+	branches := m.style(ansiGuide, string(guides))
 	if selected {
-		plain := prefix + icon + label + strings.Repeat(" ", pad) + tag
-		return m.style(ansiSelBg, Truncate(plain, w))
+		gutter := " "
+		if m.NoColor {
+			gutter = ">"
+		}
+		return gutter + branches + m.style(ansiSelBg, marker+label+star+gap+sub)
 	}
 
-	labelColor := ""
-	if item.Hidden {
-		labelColor = ansiGray
-	} else if item.Kind == ItemCurrentDir {
-		labelColor = ansiGreen
+	markerColor := ansiAccent
+	switch item.Kind {
+	case ItemFile, ItemContext:
+		markerColor = ansiGuide
+		label = m.style(ansiGray, label)
+	case ItemRoot:
+		label = m.style(ansiBold, label)
+	default:
+		label = m.highlightMatch(label)
 	}
-	tagStyled := ""
-	if tag != "" {
-		tagStyled = m.style(ansiGray, tag)
-	}
-	return prefix + m.style(iconColor, icon) + m.style(labelColor, label) + strings.Repeat(" ", pad) + tagStyled
+	return " " + branches + m.style(markerColor, marker) + label + m.style(ansiAmber, star) + gap + m.style(ansiGray, sub)
 }
 
-func (m *Model) renderPreviewColumn(w, h int) []string {
-	lines := make([]string, 0, h)
-	lines = append(lines, m.style(ansiBold+ansiTeal, PadRight(Truncate(m.Msg.PreviewTitle, w), w)))
-
-	item, ok := m.selectedItem()
+// highlightMatch emphasizes the part of label that matches the search.
+func (m *Model) highlightMatch(label string) string {
+	if !m.searching() {
+		return label
+	}
+	start, end, ok := matchRange(label, m.Query)
 	if !ok {
-		lines = append(lines, m.style(ansiGray, PadRight(Truncate(m.Msg.PreviewSelectHint, w), w)))
-		for len(lines) < h {
-			lines = append(lines, strings.Repeat(" ", w))
-		}
-		return lines[:h]
+		return label
 	}
-
-	switch item.Kind {
-	case ItemSwitchDrive:
-		lines = append(lines, m.style(ansiGray, PadRight(Truncate(m.Msg.PreviewDriveHint, w), w)))
-		for _, drive := range m.Drives {
-			if len(lines) >= h {
-				break
-			}
-			lines = append(lines, m.style(ansiAmber, PadRight(Truncate("⊞ "+drive, w), w)))
-		}
-	default:
-		if item.Path != "" {
-			crumb := fsnav.FormatBreadcrumb(item.Path, m.HomeDir, w)
-			lines = append(lines, m.style(ansiGray, PadRight(Truncate(crumb, w), w)))
-		}
-		switch item.Kind {
-		case ItemCurrentDir:
-			lines = append(lines, m.style(ansiGreen, PadRight(Truncate(m.Msg.PreviewCurrentHint, w), w)))
-		case ItemParentDir:
-			lines = append(lines, m.style(ansiAmber, PadRight(Truncate(m.Msg.PreviewParentHint, w), w)))
-		}
-		if item.Visits == 1 {
-			lines = append(lines, m.style(ansiGray, PadRight(Truncate(m.Msg.PreviewVisitOne, w), w)))
-		} else if item.Visits > 1 {
-			lines = append(lines, m.style(ansiGray, PadRight(Truncate(fmt.Sprintf(m.Msg.PreviewVisits, item.Visits), w), w)))
-		}
-
-		if item.Path != "" && len(lines) < h {
-			prev := m.getPreview(item.Path)
-			if prev.Err != nil {
-				lines = append(lines, m.style(ansiRed, PadRight(Truncate(m.Msg.PreviewUnreadable, w), w)))
-			} else if prev.DirCount == 0 && prev.FileCount == 0 {
-				lines = append(lines, m.style(ansiGray, PadRight(Truncate(m.Msg.PreviewEmpty, w), w)))
-			} else {
-				summary := fmt.Sprintf(m.Msg.PreviewSummary, prev.DirCount, prev.FileCount)
-				if prev.Truncated {
-					summary = fmt.Sprintf(m.Msg.PreviewSummaryMore, prev.DirCount, prev.FileCount)
-				}
-				lines = append(lines, m.style(ansiCyan, PadRight(Truncate(summary, w), w)))
-				for _, entry := range prev.Items {
-					if len(lines) >= h {
-						break
-					}
-					if entry.IsDir {
-						lines = append(lines, m.style(ansiCyan, "● ")+Truncate(entry.Name, w-2))
-					} else {
-						lines = append(lines, m.style(ansiGray, "· "+Truncate(entry.Name, w-2)))
-					}
-				}
-			}
-		}
-	}
-
-	for len(lines) < h {
-		lines = append(lines, strings.Repeat(" ", w))
-	}
-	return lines[:h]
+	return label[:start] + m.style(ansiBold+ansiAmber, label[start:end]) + label[end:]
 }
 
-func (m *Model) renderStatusLine(w int) string {
-	if m.Toast != "" {
-		return m.style(ansiAmber, PadRight(Truncate("● "+m.Toast, w), w))
+// matchRange finds query inside label ignoring case and accents, returning byte offsets.
+func matchRange(label, query string) (start, end int, ok bool) {
+	folded := search.Fold(strings.TrimSpace(query))
+	if folded == "" {
+		return 0, 0, false
 	}
+	var text strings.Builder
+	var offsets []int // byte offset in label for every byte written to text
+	for i, r := range label {
+		f := search.Fold(string(r))
+		text.WriteString(f)
+		for range len(f) {
+			offsets = append(offsets, i)
+		}
+	}
+	at := strings.Index(text.String(), folded)
+	if at < 0 {
+		return 0, 0, false
+	}
+	end = len(label)
+	if next := at + len(folded); next < len(offsets) {
+		end = offsets[next]
+	}
+	return offsets[at], end, true
+}
+
+func (m *Model) renderMessage(w int) string {
 	if m.saveErr != nil {
-		return m.style(ansiRed, PadRight(Truncate("! "+m.saveErr.Error(), w), w))
+		return m.style(ansiRed, Truncate("! "+printable(m.saveErr.Error()), w))
 	}
-	return m.style(ansiBorder, strings.Repeat("─", w))
+	return m.style(ansiAmber, Truncate(m.Toast, w))
 }
 
 func (m *Model) renderFooter(w int) string {
-	items := []string{
-		"↑↓ " + m.Msg.FooterMove,
-		"→ " + m.Msg.FooterOpen,
-		"← " + m.Msg.FooterBack,
-		"Enter " + m.Msg.FooterConfirm,
-		"Tab " + m.Msg.FooterTabs,
-		"Ctrl+F " + m.Msg.FooterFav,
-		"Ctrl+O " + m.Msg.FooterHidden,
-		"Ctrl+L " + m.Msg.FooterLang,
-		"Esc " + m.Msg.FooterQuit,
+	type hint struct{ key, text string }
+	help := hint{"?", m.Msg.FooterHelp}
+	if m.ShowHelp {
+		help.text = m.Msg.FooterClose
 	}
-	sep := " · "
-	var built strings.Builder
-	for i, it := range items {
-		add := it
-		if i > 0 {
-			add = sep + it
-		}
-		if DisplayWidth(built.String())+DisplayWidth(add) > w {
+	other := hint{"Tab", m.Msg.FooterPlaces}
+	if m.Tab == TabPlaces {
+		other.text = m.Msg.FooterFolders
+	}
+	hints := []hint{
+		{"Enter", m.Msg.FooterConfirm},
+		{"→", m.Msg.FooterOpen},
+		{"←", m.Msg.FooterBack},
+		other,
+	}
+	if m.Query != "" {
+		// "?" is part of the search text here, and ← has nothing to close.
+		hints = []hint{{"Enter", m.Msg.FooterConfirm}, {"→", m.Msg.FooterOpen}}
+		help = hint{"Esc", m.Msg.FooterBack}
+	}
+
+	const sep = "   "
+	width := func(h hint) int { return DisplayWidth(h.key) + 1 + DisplayWidth(h.text) }
+	room := w - width(help)
+	var parts []string
+	for _, h := range hints {
+		need := width(h) + len(sep)
+		if need > room {
 			break
 		}
-		built.WriteString(add)
+		room -= need
+		parts = append(parts, m.style(ansiBold, h.key)+" "+m.style(ansiGray, h.text))
 	}
-	return m.style(ansiGray, PadRight(built.String(), w))
+	parts = append(parts, m.style(ansiBold, help.key)+" "+m.style(ansiGray, help.text))
+	return strings.Join(parts, sep)
 }
 
 // Run launches the interactive full-screen render loop and returns the final model state.
@@ -416,7 +304,7 @@ func Run(opts Options) (result *Model, err error) {
 
 	m := NewModel(opts)
 	for {
-		frame := "\x1b[H" + m.View() + "\x1b[J"
+		frame := "\x1b[H" + strings.ReplaceAll(m.View(), "\r\n", "\x1b[K\r\n") + "\x1b[K\x1b[J"
 		if err := t.WriteString(frame); err != nil {
 			return m, err
 		}

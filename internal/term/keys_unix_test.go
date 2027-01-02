@@ -32,6 +32,7 @@ func TestParseKeySequence(t *testing.T) {
 		{"ctrl+f", []byte{0x06}, false, KeyCtrlF, 0, false, 1},
 		{"ctrl+o", []byte{0x0f}, false, KeyCtrlO, 0, false, 1},
 		{"ctrl+l", []byte{0x0c}, false, KeyCtrlL, 0, false, 1},
+		{"ctrl+t", []byte{0x14}, false, KeyCtrlT, 0, false, 1},
 		{"ctrl+u", []byte{0x15}, false, KeyCtrlU, 0, false, 1},
 		{"ctrl+c", []byte{0x03}, false, KeyCtrlC, 0, false, 1},
 		{"ctrl+z", []byte{0x1a}, false, KeySuspend, 0, false, 1},

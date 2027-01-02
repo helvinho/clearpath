@@ -12,32 +12,23 @@ type Messages struct {
 	LangCode  string
 	LangLabel string
 
-	// Header & status
-	AppTagline  string
-	HiddenBadge string
-	SearchLabel string
-	SearchHint  string
-	ResultsFor  string
+	// Header
+	SearchLabel    string
+	SearchHint     string
+	SearchCountOne string
+	SearchCount    string
+	HiddenBadge    string
 
-	// Tabs
-	TabBrowse    string
-	TabShortcuts string
-	TabRecents   string
-
-	// Navigation rows
-	EnterCurrentDir string
-	GoParentDir     string
-	SwitchDrive     string
+	// Group headings
+	PlacesFavorites string
+	PlacesRecents   string
+	PlacesShortcuts string
+	SearchElsewhere string
 	DrivesHeader    string
 
-	// Categories / Badges
-	CatCurrent  string
-	CatParent   string
-	CatDrive    string
-	CatFolder   string
-	CatFavorite string
-	CatShortcut string
-	CatRecent   string
+	// Tree rows
+	MoreFilesOne string
+	MoreFiles    string
 
 	// Shortcut names
 	ShortcutHome      string
@@ -49,50 +40,35 @@ type Messages struct {
 	ShortcutVideos    string
 	ShortcutProjects  string
 
-	// Preview pane
-	PreviewTitle       string
-	PreviewPath        string
-	PreviewSummary     string
-	PreviewSummaryMore string
-	PreviewFoldersOnly string
-	PreviewFilesOnly   string
-	PreviewEmpty       string
-	PreviewUnreadable  string
-	PreviewSelectHint  string
-	PreviewCurrentHint string
-	PreviewParentHint  string
-	PreviewDriveHint   string
-	PreviewVisits      string
-	PreviewVisitOne    string
-
 	// Empty / error states
 	EmptyFolder     string
 	EmptySearch     string
-	EmptyShortcuts  string
-	EmptyRecents    string
 	PermissionError string
 	GenericDirError string
 
 	// Toasts
-	ToastFavAdded      string
-	ToastFavRemoved    string
-	ToastFavInvalid    string
-	ToastHiddenOn      string
-	ToastHiddenOff     string
-	ToastLangChanged   string
-	ToastAtRoot        string
-	ToastSearchCleared string
+	ToastFavAdded     string
+	ToastFavRemoved   string
+	ToastFavInvalid   string
+	ToastHiddenOn     string
+	ToastHiddenOff    string
+	ToastFilesOn      string
+	ToastFilesOff     string
+	ToastLangChanged  string
+	ToastAtRoot       string
+	ToastNoSubfolders string
 
-	// Footer shortcuts (compact single-line legend)
-	FooterMove    string
+	// Footer
+	FooterConfirm string
 	FooterOpen    string
 	FooterBack    string
-	FooterConfirm string
-	FooterTabs    string
-	FooterFav     string
-	FooterHidden  string
-	FooterLang    string
-	FooterQuit    string
+	FooterPlaces  string
+	FooterFolders string
+	FooterHelp    string
+	FooterClose   string
+
+	// Help screen: key and what it does
+	HelpKeys [][2]string
 
 	// CLI strings
 	CLIDescription       string
@@ -140,28 +116,20 @@ var ptMessages = Messages{
 	LangCode:  LangPT,
 	LangLabel: "PT-BR",
 
-	AppTagline:  "Navegação simples de pastas",
-	HiddenBadge: "OCULTAS",
-	SearchLabel: "Buscar:",
-	SearchHint:  "digite o nome de qualquer pasta...",
-	ResultsFor:  "Resultados em todo lugar",
+	SearchLabel:    "Buscar",
+	SearchHint:     "digite para buscar",
+	SearchCountOne: "1 pasta",
+	SearchCount:    "%d pastas",
+	HiddenBadge:    "ocultas visíveis",
 
-	TabBrowse:    "Pastas aqui",
-	TabShortcuts: "Atalhos e Favoritos",
-	TabRecents:   "Recentes",
-
-	EnterCurrentDir: "Entrar nesta pasta",
-	GoParentDir:     ".. (Voltar uma pasta)",
-	SwitchDrive:     "Trocar disco (C:, D:, ...)",
+	PlacesFavorites: "Favoritos",
+	PlacesRecents:   "Recentes",
+	PlacesShortcuts: "Atalhos",
+	SearchElsewhere: "Em outros lugares",
 	DrivesHeader:    "Discos disponíveis",
 
-	CatCurrent:  "Atual",
-	CatParent:   "Voltar",
-	CatDrive:    "Disco",
-	CatFolder:   "Pasta",
-	CatFavorite: "Favorito",
-	CatShortcut: "Atalho",
-	CatRecent:   "Recente",
+	MoreFilesOne: "+ 1 arquivo",
+	MoreFiles:    "+ %d arquivos",
 
 	ShortcutHome:      "Pasta Pessoal (Home)",
 	ShortcutDesktop:   "Área de Trabalho",
@@ -172,46 +140,43 @@ var ptMessages = Messages{
 	ShortcutVideos:    "Vídeos",
 	ShortcutProjects:  "Projetos",
 
-	PreviewTitle:       "Prévia da pasta",
-	PreviewPath:        "Caminho",
-	PreviewSummary:     "%d pasta(s) · %d arquivo(s)",
-	PreviewSummaryMore: "%d+ pasta(s) · %d+ arquivo(s) (parcial)",
-	PreviewFoldersOnly: "%d pasta(s)",
-	PreviewFilesOnly:   "%d arquivo(s)",
-	PreviewEmpty:       "Esta pasta está vazia.",
-	PreviewUnreadable:  "Sem permissão para ler esta pasta.",
-	PreviewSelectHint:  "Use ↑ ↓ para escolher e Enter para entrar.",
-	PreviewCurrentHint: "Pressione Enter para ficar nesta pasta.",
-	PreviewParentHint:  "Pressione Enter ou ← para subir um nível.",
-	PreviewDriveHint:   "Pressione Enter ou → para escolher outro disco.",
-	PreviewVisits:      "Visitada %d vezes",
-	PreviewVisitOne:    "Visitada 1 vez",
-
-	EmptyFolder:     "Nenhuma subpasta aqui. Pressione Enter em 'Entrar nesta pasta' ou ← para voltar.",
-	EmptySearch:     "Nenhuma pasta encontrada para \"%s\". Apague para tentar outro nome.",
-	EmptyShortcuts:  "Nenhum atalho ou favorito ainda. Pressione Ctrl+F em uma pasta para favoritar.",
-	EmptyRecents:    "Nenhuma pasta recente ainda. Navegue com cd para preencher esta lista.",
+	EmptyFolder:     "Nenhuma subpasta aqui.",
+	EmptySearch:     "Nenhuma pasta encontrada para \"%s\".",
 	PermissionError: "Sem permissão para abrir esta pasta.",
 	GenericDirError: "Não foi possível abrir esta pasta: %s",
 
-	ToastFavAdded:      "Adicionada aos favoritos: %s",
-	ToastFavRemoved:    "Removida dos favoritos: %s",
-	ToastFavInvalid:    "Selecione uma pasta para favoritar.",
-	ToastHiddenOn:      "Pastas ocultas visíveis.",
-	ToastHiddenOff:     "Pastas ocultas escondidas.",
-	ToastLangChanged:   "Idioma alterado para Português (PT-BR).",
-	ToastAtRoot:        "Você já está na raiz.",
-	ToastSearchCleared: "Busca limpa.",
+	ToastFavAdded:     "Adicionada aos favoritos: %s",
+	ToastFavRemoved:   "Removida dos favoritos: %s",
+	ToastFavInvalid:   "Selecione uma pasta para favoritar.",
+	ToastHiddenOn:     "Pastas ocultas visíveis.",
+	ToastHiddenOff:    "Pastas ocultas escondidas.",
+	ToastFilesOn:      "Arquivos visíveis.",
+	ToastFilesOff:     "Arquivos escondidos.",
+	ToastLangChanged:  "Idioma alterado para Português (PT-BR).",
+	ToastAtRoot:       "Você já está na raiz.",
+	ToastNoSubfolders: "Essa pasta não tem subpastas.",
 
-	FooterMove:    "mover",
+	FooterConfirm: "entrar",
 	FooterOpen:    "abrir",
 	FooterBack:    "voltar",
-	FooterConfirm: "entrar",
-	FooterTabs:    "abas",
-	FooterFav:     "favoritar",
-	FooterHidden:  "ocultas",
-	FooterLang:    "idioma",
-	FooterQuit:    "sair",
+	FooterPlaces:  "favoritos",
+	FooterFolders: "pastas",
+	FooterHelp:    "mais teclas",
+	FooterClose:   "fechar",
+
+	HelpKeys: [][2]string{
+		{"↑ ↓", "mover"},
+		{"→", "abrir a pasta na árvore"},
+		{"←", "fechar a pasta, ou subir um nível"},
+		{"Enter", "entrar na pasta e sair"},
+		{"Tab", "alternar entre pastas e favoritos"},
+		{"a-z", "digitar busca em todas as subpastas"},
+		{"Ctrl+F", "favoritar ou desfavoritar"},
+		{"Ctrl+T", "mostrar ou esconder arquivos"},
+		{"Ctrl+O", "mostrar ou esconder pastas ocultas"},
+		{"Ctrl+L", "trocar idioma (PT/EN)"},
+		{"Esc", "limpar a busca, ou sair"},
+	},
 
 	CLIDescription:       "Clear Path — navegador visual de pastas embutido no comando cd.",
 	CLIUsageHeader:       "Uso:",
@@ -277,28 +242,20 @@ var enMessages = Messages{
 	LangCode:  LangEN,
 	LangLabel: "EN",
 
-	AppTagline:  "Easy folder navigation",
-	HiddenBadge: "HIDDEN",
-	SearchLabel: "Search:",
-	SearchHint:  "type any folder name...",
-	ResultsFor:  "Results everywhere",
+	SearchLabel:    "Search",
+	SearchHint:     "type to search",
+	SearchCountOne: "1 folder",
+	SearchCount:    "%d folders",
+	HiddenBadge:    "hidden shown",
 
-	TabBrowse:    "Folders here",
-	TabShortcuts: "Shortcuts & Favorites",
-	TabRecents:   "Recents",
-
-	EnterCurrentDir: "Enter this folder",
-	GoParentDir:     ".. (Go up one folder)",
-	SwitchDrive:     "Switch drive (C:, D:, ...)",
+	PlacesFavorites: "Favorites",
+	PlacesRecents:   "Recents",
+	PlacesShortcuts: "Shortcuts",
+	SearchElsewhere: "Elsewhere",
 	DrivesHeader:    "Available drives",
 
-	CatCurrent:  "Current",
-	CatParent:   "Up",
-	CatDrive:    "Drive",
-	CatFolder:   "Folder",
-	CatFavorite: "Favorite",
-	CatShortcut: "Shortcut",
-	CatRecent:   "Recent",
+	MoreFilesOne: "+ 1 file",
+	MoreFiles:    "+ %d files",
 
 	ShortcutHome:      "Home",
 	ShortcutDesktop:   "Desktop",
@@ -309,46 +266,43 @@ var enMessages = Messages{
 	ShortcutVideos:    "Videos",
 	ShortcutProjects:  "Projects",
 
-	PreviewTitle:       "Folder preview",
-	PreviewPath:        "Path",
-	PreviewSummary:     "%d folder(s) · %d file(s)",
-	PreviewSummaryMore: "%d+ folder(s) · %d+ file(s) (partial)",
-	PreviewFoldersOnly: "%d folder(s)",
-	PreviewFilesOnly:   "%d file(s)",
-	PreviewEmpty:       "This folder is empty.",
-	PreviewUnreadable:  "Permission denied to read this folder.",
-	PreviewSelectHint:  "Use ↑ ↓ to pick and Enter to jump in.",
-	PreviewCurrentHint: "Press Enter to stay in this folder.",
-	PreviewParentHint:  "Press Enter or ← to go up one level.",
-	PreviewDriveHint:   "Press Enter or → to choose another drive.",
-	PreviewVisits:      "Visited %d times",
-	PreviewVisitOne:    "Visited 1 time",
-
-	EmptyFolder:     "No subfolders here. Press Enter on 'Enter this folder' or ← to go back.",
-	EmptySearch:     "No folders found for \"%s\". Clear the search to try another name.",
-	EmptyShortcuts:  "No shortcuts or favorites yet. Press Ctrl+F on a folder to favorite it.",
-	EmptyRecents:    "No recent folders yet. Browse with cd to populate this list.",
+	EmptyFolder:     "No subfolders here.",
+	EmptySearch:     "No folders found for \"%s\".",
 	PermissionError: "Permission denied to open this folder.",
 	GenericDirError: "Could not open this folder: %s",
 
-	ToastFavAdded:      "Added to favorites: %s",
-	ToastFavRemoved:    "Removed from favorites: %s",
-	ToastFavInvalid:    "Select a folder to favorite.",
-	ToastHiddenOn:      "Hidden folders visible.",
-	ToastHiddenOff:     "Hidden folders hidden.",
-	ToastLangChanged:   "Language switched to English (EN).",
-	ToastAtRoot:        "You are already at the root.",
-	ToastSearchCleared: "Search cleared.",
+	ToastFavAdded:     "Added to favorites: %s",
+	ToastFavRemoved:   "Removed from favorites: %s",
+	ToastFavInvalid:   "Select a folder to favorite.",
+	ToastHiddenOn:     "Hidden folders visible.",
+	ToastHiddenOff:    "Hidden folders hidden.",
+	ToastFilesOn:      "Files shown.",
+	ToastFilesOff:     "Files hidden.",
+	ToastLangChanged:  "Language switched to English (EN).",
+	ToastAtRoot:       "You are already at the root.",
+	ToastNoSubfolders: "This folder has no subfolders.",
 
-	FooterMove:    "move",
+	FooterConfirm: "enter",
 	FooterOpen:    "open",
 	FooterBack:    "back",
-	FooterConfirm: "enter",
-	FooterTabs:    "tabs",
-	FooterFav:     "favorite",
-	FooterHidden:  "hidden",
-	FooterLang:    "lang",
-	FooterQuit:    "quit",
+	FooterPlaces:  "favorites",
+	FooterFolders: "folders",
+	FooterHelp:    "more keys",
+	FooterClose:   "close",
+
+	HelpKeys: [][2]string{
+		{"↑ ↓", "move"},
+		{"→", "open the folder in the tree"},
+		{"←", "close the folder, or go up one level"},
+		{"Enter", "jump into the folder and exit"},
+		{"Tab", "switch between folders and favorites"},
+		{"a-z", "type to search every subfolder"},
+		{"Ctrl+F", "add or remove favorite"},
+		{"Ctrl+T", "show or hide files"},
+		{"Ctrl+O", "show or hide hidden folders"},
+		{"Ctrl+L", "switch language (PT/EN)"},
+		{"Esc", "clear the search, or quit"},
+	},
 
 	CLIDescription:       "Clear Path — visual folder navigator embedded in the cd command.",
 	CLIUsageHeader:       "Usage:",

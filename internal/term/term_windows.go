@@ -228,6 +228,8 @@ func (t *windowsTerm) translateKeyEvent(ev keyEventRecord) (KeyEvent, bool) {
 			return KeyEvent{Type: KeyCtrlL}, true
 		case 'O':
 			return KeyEvent{Type: KeyCtrlO}, true
+		case 'T':
+			return KeyEvent{Type: KeyCtrlT}, true
 		case 'U':
 			return KeyEvent{Type: KeyCtrlU}, true
 		}
@@ -240,6 +242,8 @@ func (t *windowsTerm) translateKeyEvent(ev keyEventRecord) (KeyEvent, bool) {
 			return KeyEvent{Type: KeyCtrlL}, true
 		case 0x0f:
 			return KeyEvent{Type: KeyCtrlO}, true
+		case 0x14:
+			return KeyEvent{Type: KeyCtrlT}, true
 		case 0x15:
 			return KeyEvent{Type: KeyCtrlU}, true
 		}

@@ -27,27 +27,26 @@ cd
 
 Y **Clear Path** se abre directamente dentro de tu `cd` con:
 
-- **Navegación con flechas** y **vista previa lateral** del contenido de cada carpeta
+- **Árbol de carpetas** que abres y cierras con las flechas, sin salir de donde estás
 - **Búsqueda recursiva instantánea en subcarpetas** (encuentra carpetas dentro de `Documentos`, `Escritorio`, `Descargas`, `Proyectos`, etc., incluso desde otro directorio)
 - **Búsqueda difusa sin acentos** (`musica` encuentra `Músicas`, `area` encuentra `Área de Trabalho`)
 - **Atajos, favoritos (`★`) y recientes** integrados
 - **Interfaz bilingüe** (`PT-BR` y `EN`; sigue el idioma del sistema en la primera ejecución y cambia cuando quieras con `Ctrl+L`)
 
 ```text
-▸ Clear Path · Easy folder navigation                                    [EN]
-~ › Projects
-Search: █ type any folder name...
- Folders here (5) · Shortcuts & Favorites (6) · Recents (3)
-─────────────────────────────────────────────────────────────────────────────
-  ✓ Enter this folder (Projects)       │ Folder preview
-▸ ● clearpath                          │ ~ › Projects › clearpath
-  ● websites                           │ 4 folder(s) · 3 file(s)
-  ★ studies                            │ ● cmd
-  ● work-docs                          │ ● internal
-  ↩ .. (Go up one folder)              │ ● scripts
-                                       │ · go.mod
-─────────────────────────────────────────────────────────────────────────────
-↑↓ move · → open · ← back · Enter enter · Tab tabs · Ctrl+F favorite · Esc quit
+~/Projects/clearpath/internal                       type to search
+
+Projects
+├─ ▾ clearpath
+│  ├─ ▸ cmd
+│  ├─ ▾ internal
+│  │  ├─ search
+│  │  └─ tui
+│  └─ scripts
+├─ studies ★
+└─ ▸ websites
+
+Enter enter   → open   ← back   Tab favorites   ? more keys
 ```
 
 ---
@@ -134,18 +133,20 @@ Las actualizaciones se descargan únicamente desde [GitHub Releases](https://git
 | `↑` / `↓` | Mover la selección (`PageUp` / `PageDown` / `Home` / `End` también funcionan) |
 | Escribir texto | Búsqueda instantánea en subcarpetas, atajos, favoritos y recientes |
 | `Enter` | **Entrar directamente** a la carpeta seleccionada y volver a la terminal en ella |
-| `→` | Explorar dentro de una carpeta sin salir del navegador |
-| `←` (o `Backspace` con búsqueda vacía) | Subir a la carpeta anterior |
-| `Tab` / `Shift+Tab` | Cambiar entre **Carpetas aquí**, **Atajos y Favoritos** y **Recientes** |
+| `→` | Abrir la carpeta en el árbol, sin salir del navegador |
+| `←` (o `Backspace` con búsqueda vacía) | Cerrar la carpeta, o subir un nivel |
+| `Tab` | Cambiar entre el **árbol de carpetas** y **Favoritos, Recientes y Atajos** |
 | `Ctrl+F` | Agregar o quitar carpeta de **Favoritos** (`★`) |
+| `Ctrl+T` | Mostrar u ocultar los archivos en el árbol |
 | `Ctrl+O` | Mostrar u ocultar carpetas ocultas (`.git`, `.config`, etc.) |
 | `Ctrl+L` | Cambiar el idioma de la interfaz entre **Inglés (EN)** y **Portugués (PT-BR)** |
 | `Ctrl+U` | Limpiar el campo de búsqueda |
+| `?` | Mostrar todas las teclas |
 | `Ctrl+Z` | Suspender Clear Path y volver a la shell; ejecuta `fg` para reanudar (macOS/Linux) |
 | `Esc` | Limpiar la búsqueda (o salir sin cambiar de carpeta) |
 | `Ctrl+C` | Salir inmediatamente |
 
-En Windows, al llegar a la raíz de un disco (`C:\`), aparece **⊞ Cambiar disco (C:, D:, ...)** para moverte entre unidades fácilmente.
+En Windows, pulsa `←` en la raíz de un disco (`C:\`) para ver los discos disponibles.
 
 ---
 
