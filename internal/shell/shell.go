@@ -272,8 +272,7 @@ func upsertBlock(path, block string) error {
 	}
 	existing := string(existingBytes)
 
-	next := replaceOrAppendBlock(existing, block)
-	return os.WriteFile(path, []byte(next), 0o644)
+	return writeProfile(path, existing, replaceOrAppendBlock(existing, block))
 }
 
 func replaceOrAppendBlock(content, block string) string {
@@ -328,10 +327,61 @@ func removeBlock(path string) (bool, error) {
 	default:
 		updated = prefix + "\n\n" + suffix
 	}
-	if err := os.WriteFile(path, []byte(updated), 0o644); err != nil {
+	if err := writeProfile(path, content, updated); err != nil {
 		return false, err
 	}
 	return true, nil
+}
+
+// writeProfile rewrites a shell profile in place, which keeps its permissions
+// and any symlink pointing to it. A copy of the previous content sits next to
+// the profile during the write and is deleted once the write succeeds, so an
+// interrupted write never loses the user's configuration.
+func writeProfile(path, previous, next string) error {
+	if next == previous && fileExists(path) {
+		return nil
+	}
+	if previous == "" {
+		return os.WriteFile(path, []byte(next), 0o644)
+	}
+	backup, err := backupProfile(path, previous)
+	if err != nil {
+		return err
+	}
+	if err := writeAndSync(path, next); err != nil {
+		return fmt.Errorf("%w (backup: %s)", err, backup)
+	}
+	_ = os.Remove(backup)
+	return nil
+}
+
+// backupProfile saves content in a file only the user can read, because shell
+// profiles may hold secrets.
+func backupProfile(path, content string) (string, error) {
+	pattern := filepath.Base(path) + ".clearpath-backup-*"
+	f, err := os.CreateTemp(filepath.Dir(path), pattern)
+	if err != nil {
+		// The profile may be writable inside a read-only folder.
+		if f, err = os.CreateTemp("", pattern); err != nil {
+			return "", err
+		}
+	}
+	_, err = f.WriteString(content)
+	err = errors.Join(err, f.Sync(), f.Close())
+	if err != nil {
+		_ = os.Remove(f.Name())
+		return "", err
+	}
+	return f.Name(), nil
+}
+
+func writeAndSync(path, content string) error {
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o644)
+	if err != nil {
+		return err
+	}
+	_, err = f.WriteString(content)
+	return errors.Join(err, f.Sync(), f.Close())
 }
 
 func fileExists(path string) bool {
